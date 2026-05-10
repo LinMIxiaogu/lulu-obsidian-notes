@@ -25,15 +25,12 @@
             "id": "fd70de173d5c9dd2",
             "type": "leaf",
             "state": {
-              "type": "split-diff-view",
+              "type": "pdf",
               "state": {
-                "aFile": "算法/刷题记录leetcode100-round2.md",
-                "bFile": "算法/刷题记录leetcode100-round2.md",
-                "aRef": "HEAD",
-                "bRef": ""
+                "file": "简历/个人简历.pdf"
               },
-              "icon": "diff",
-              "title": "Diff: 刷题记录leetcode100-round2  (Index)"
+              "icon": "lucide-file-text",
+              "title": "个人简历"
             }
           }
         ],
@@ -153,12 +150,13 @@
             "state": {
               "type": "outline",
               "state": {
+                "file": "简历/个人简历.pdf",
                 "followCursor": false,
                 "showSearch": false,
                 "searchQuery": ""
               },
               "icon": "lucide-list",
-              "title": "大纲"
+              "title": "个人简历 的大纲"
             }
           },
           {
@@ -210,14 +208,14 @@
       "obsidian-excalidraw-plugin:New drawing": false
     }
   },
-  "active": "d0ae1eb5710585d5",
+  "active": "fd70de173d5c9dd2",
   "lastOpenFiles": [
+    "简历/我的简历 (2).pdf",
+    "简历/个人简历.pdf",
     "conflict-files-obsidian-git.md",
     "未命名.md",
     "算法/刷题记录leetcode100-round2.md",
-    "简历/个人简历.pdf",
     "简历/个人简历.docx",
-    "简历/我的简历 (2).pdf",
     "高频考点/AI Agent-01.md",
     "高频考点/目录索引.md",
     "高频考点/AI Agent-02.md",
@@ -248,7 +246,6 @@
     "工作零散/MCP",
     "openclaw、Hermes/Hermes skills自进化/DSPy、GEPA、Hermes Agent 三层链路分析.md",
     "claude code/learn-claude-code/s12-worktree-task-isolation.md",
-    "claude code/learn-claude-code/s11-autonomous-agents.md",
     "AI/附件/Pasted image 20260420202005.png",
     "AI/附件/Pasted image 20260420201307.png",
     "AI/附件/Pasted image 20260420194827.png",
