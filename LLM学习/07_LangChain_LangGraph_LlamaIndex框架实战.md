@@ -12,167 +12,20 @@
 
 ## LangGraph 高频面试题
 
-### Q1: LangGraph 的核心组件有哪些？上下文是如何管理的？
-
-**考察点：** LangGraph 基础架构、状态管理机制
-**难度：** ⭐⭐（基础）
-
-**答案要点：**
-- **核心组件**：
-  - **StateGraph**：整个图的容器，定义节点（Node）和边（Edge）的拓扑结构
-  - **State（状态对象）**：用 TypedDict 定义，贯穿整个图的共享数据结构；每个节点读取 State、执行逻辑后返回更新后的 State
-  - **Node（节点）**：Python 函数，接收 State 返回 State 的局部更新；可以是 LLM 调用、工具调用、条件判断
-  - **Edge（边）**：定义节点间的流转，分为：普通边（固定跳转）、条件边（`add_conditional_edges`，根据 State 动态路由）
-  - **Checkpointer（持久化层）**：将每步执行后的 State 快照持久化（支持 MemorySaver、SQLiteSaver、PostgresSaver），实现断点续跑和人机交互（Human-in-the-loop）
-  - **Memory Store**：跨线程的长期记忆存储，与 Checkpointer（线程内短期记忆）互补
-
-- **上下文管理机制**：
-  - LangGraph 用 `thread_id` 区分不同会话的上下文，同一 `thread_id` 共享 Checkpointer 中的历史 State
-  - 节点之间通过 State 对象传递上下文，而不是通过全局变量
-  - State 字段可定义 `Annotated[list, add_messages]` 等 reducer 函数，控制多次更新时的合并策略（追加 vs 覆盖）
-
-**深入追问：**
-- State 中如何区分"需要追加"的字段（如消息历史）和"需要覆盖"的字段（如当前工具调用结果）？（用 Annotated + reducer 函数，消息用 `add_messages`，普通字段直接赋值覆盖）
-- Checkpointer 和 Memory Store 的区别是什么？（Checkpointer 是线程内短期记忆/执行状态，Store 是跨线程的长期记忆）
-
-> 相关来源：
-> - [京东大模型算法工程二面记录+点评](https://www.xiaohongshu.com/explore/69169d2f000000000d00e6b0) — 121赞
-> - [20260310阿里国际Agent实习一面](https://www.xiaohongshu.com/explore/69b02f230000000022023c75) — 50赞
-
----
-
-### Q2: 相比 LangChain，LangGraph 在循环任务和状态管理上有哪些优势？LangGraph 适用于什么场景？
-
-**考察点：** 框架对比选型、工程决策能力
-**难度：** ⭐⭐（基础）
-
-**答案要点：**
-- **LangChain 的局限**：
-  - 基于 Chain（链式调用），本质是线性 DAG，不支持原生循环（循环需要用回调或自己递归）
-  - 复杂分支逻辑靠 `RunnableBranch` 或 `RouterChain`，可读性差，难以维护
-  - 状态在 Chain 间传递不透明，调试困难
-  - 不原生支持 Human-in-the-loop（人工干预）
-
-- **LangGraph 的优势**：
-  - **原生支持循环**：StateGraph 可以定义 `node -> node -> node -> ... -> END` 的循环路径，天然适合 ReAct 等需要迭代的模式
-  - **显式状态管理**：State 对象让数据流完全可见、可追溯，方便调试
-  - **Checkpointer 持久化**：支持中断后恢复，可实现 Human-in-the-loop（在节点间插入人工审批节点）
-  - **条件路由清晰**：`add_conditional_edges` + 路由函数，分支逻辑与业务逻辑分离，代码更清晰
-
-- **LangGraph 适用场景**：
-  - 需要**循环和反思**的 Agent（ReAct、自我纠错、反复检索直到满足条件）
-  - 需要**人工干预**的工作流（审批、确认、内容审核）
-  - **多 Agent 协作**（每个子 Agent 是图中的一个节点或子图）
-  - 需要**断点续跑**的长流程任务
-  - 状态复杂、分支多的 Agent 系统（状态机思维建模）
-
-- **LangGraph 不适合的场景**：
-  - 简单的一次性问答（直接调 API 就够了，框架反而带来额外复杂度）
-  - 高度定制化的工业级需求（框架约束太多，可能需要手搓）
-  - 对延迟极度敏感的场景（框架本身有开销）
-
-**深入追问：**
-- 什么时候应该放弃 LangGraph 直接手搓 Agent？（当框架的状态机模型和业务逻辑发生严重阻抗不匹配时）
-- Multi-Agent 场景下，LangGraph 如何组织多个 Agent？（Supervisor 模式：一个 Orchestrator 节点根据 State 路由到不同 Worker 子图；或 Hierarchical 多级 Graph 嵌套）
-
-> 相关来源：
-> - [上海某初创公司，发面经攒功德🙏](https://www.xiaohongshu.com/explore/69a82dd2000000002800b15a) — 226赞
-> - [阿里大模型agent一面（贼难）](https://www.xiaohongshu.com/explore/69ab09440000000022039cb0) — 273赞
-> - [20260310阿里国际Agent实习一面](https://www.xiaohongshu.com/explore/69b02f230000000022023c75) — 50赞
-> - [面试前刷一刷，Multi-Agent的坑可以少一个](https://www.xiaohongshu.com/explore/698c3021000000001a024da5) — 195赞
-
----
-
-### Q3: LangGraph 的状态对象怎么设计？如何避免多轮迭代中 State 序列化过慢？
-
-**考察点：** LangGraph 工程优化，大厂实战细节
-**难度：** ⭐⭐⭐（进阶）
-
-**答案要点：**
-- **State 设计原则**：
-  - 只在 State 中存**跨节点必须共享**的数据，不要把所有中间变量都塞进去
-  - 消息历史用 `Annotated[list[BaseMessage], add_messages]`，避免全量替换
-  - 对于大对象（文档内容、图片 base64），考虑只存**引用/ID**，实际数据存外部存储（Redis/S3）
-  - 区分"需要持久化"的字段和"只在当前 Turn 用"的临时字段，临时字段可以不加入 State（改为节点局部变量传参）
-
-- **序列化性能优化**：
-  - 避免在 State 中存大量嵌套的复杂 Python 对象，优先用基础类型（str/int/list/dict）
-  - 如果使用 PostgresSaver 等持久化后端，State 会在每个节点执行后序列化写入；减少 State 体积直接降低每步 I/O
-  - 对于消息历史，定期触发**摘要压缩**（Summarize），用一条摘要消息替换多轮历史，控制 State 增长
-  - 长期记忆迁移到 Memory Store，不要让消息历史无限膨胀在 State 中
-
-- **LangGraph 构建 Agent 的方式**：
-  - **ReAct Agent**：`create_react_agent` 工厂函数，快速创建带工具调用的标准 Agent
-  - **自定义 StateGraph**：手动定义 nodes + edges，适合复杂业务逻辑
-  - **子图（Subgraph）**：将复杂 Agent 封装为子图节点，实现 Multi-Agent 的模块化组合
-  - **Workflow + Agent 混合**：部分节点是确定性逻辑（Workflow），部分节点是 LLM 决策（Agent），灵活组合
-
-**深入追问：**
-- 字节面试真实问题：如何避免多轮迭代 State 序列化过慢？（减少 State 体积 + 只存引用 + 消息摘要压缩）
-- LangGraph 的 `interrupt` 机制是怎么工作的？（在节点执行前/后插入 interrupt，Checkpointer 保存当前 State，等待外部输入后用 `Command(resume=value)` 恢复）
-
-> 相关来源：
-> - [字节 大模型应用开发 一面面经](https://www.xiaohongshu.com/explore/69b6b81d000000002800a800) — 237赞
-> - [阿里大模型agent一面（贼难）](https://www.xiaohongshu.com/explore/69ab09440000000022039cb0) — 273赞
-
----
-
-### Q4: LangGraph 并发执行节点时，多个流程同时修改 State 的同一变量（非 list 类型）会怎样？
-
-**考察点：** LangGraph 并发安全，工程细节
-**难度：** ⭐⭐⭐（进阶）
-
-**答案要点：**
-- **LangGraph 的并发执行**：当多条边从同一节点出发时，LangGraph 会并发执行这些分支节点（Fan-out），然后在汇聚节点（Fan-in）合并 State
-- **State 合并规则**：
-  - 对于有 **reducer 函数**的字段（如 `add_messages`），并发更新会按 reducer 语义合并
-  - 对于**没有 reducer**的普通字段（如 `str` 类型），最后写入的值会覆盖先写入的值（后写胜）——这是**不确定行为**，并发顺序依赖执行时序
-- **解决方案**：
-  - 对于需要并发安全的字段，**定义 reducer 函数**（如合并列表、取最大值、取最新值等）
-  - 避免多个并发分支写同一个非 list 字段
-  - 对于需要最终汇聚的结果，用 list 类型 + reducer 收集各分支结果，在汇聚节点统一处理
-  - 将共享的可变状态放到**外部存储**（如 Redis），用锁机制保证原子性
-
-- **实际影响**：联想面试中这道题考察候选人是否真正在生产环境用过 LangGraph，而不只是玩过 demo
-
-**深入追问：**
-- LangGraph 的 Fan-out/Fan-in 是如何实现的？（在 StateGraph 中，从一个节点引出多条边到不同节点，这些节点并发执行；用 `add_edge` 添加汇聚边到下游节点）
-- 如果某个并发节点失败了，整个图怎么处理？（默认异常冒泡中止整个图；可用 try/except 在节点内部捕获，或用 Checkpointer 实现失败重试）
-
-> 相关来源：
-> - [天津Ai算法工程师面试笔记-联想集团篇（三）](https://www.xiaohongshu.com/explore/69085e590000000004017f5e) — 83赞
-
----
-
 ### Q5: LangGraph 的 Agent 挂掉后，重启能接着执行吗？如何实现？
 
-**考察点：** LangGraph Checkpoint 持久化机制，生产可靠性
-**难度：** ⭐⭐⭐（进阶）
+正文：[[Agent面试复习/06-状态与可靠执行#★★★ 3. Checkpoint 保存哪些字段，在哪些边界写入？|Checkpoint 保存哪些字段，在哪些边界写入？]]；[[Agent面试复习/06-状态与可靠执行#★★★ 4. 外部写成功但本地没保存，如何恢复？|外部写成功但本地没保存，如何恢复？]]；[[Agent面试复习/06-状态与可靠执行#★★★ 5. 暂停、取消、人工介入和超时如何处理？|暂停、取消、人工介入和超时如何处理？]]。
 
-**答案要点：**
-- **默认行为**：使用内存 Checkpointer（`MemorySaver`）时，进程重启后 State 丢失，无法续跑
-- **持久化 Checkpointer**：使用 `SqliteSaver` 或 `PostgresSaver` 将每步 State 持久化到磁盘/数据库，重启后可以恢复
-  ```python
-  from langgraph.checkpoint.sqlite import SqliteSaver
-  checkpointer = SqliteSaver.from_conn_string("checkpoints.db")
-  graph = workflow.compile(checkpointer=checkpointer)
-  ```
-- **续跑机制**：
-  1. 重启后用相同的 `thread_id` 调用图
-  2. LangGraph 自动从 Checkpointer 加载最后一个 State 快照
-  3. 从断点处继续执行，已完成的节点不会重复执行
-- **State 快照（Snapshot）**：
-  - 每次节点执行后自动保存一个 Checkpoint，包含当前 State + 下一步待执行的节点
-  - 支持**时间旅行（Time Travel）**：可以回滚到任意历史 Checkpoint，修改 State 后重新执行（`update_state` + 从指定 checkpoint 重跑）
-- **Human-in-the-Loop 的实现基础**：Checkpoint 让 Agent 可以暂停等待人工输入，人工确认后再继续，底层就是利用持久化 Checkpoint
 
-**深入追问：**
-- 联想面试原题：如果 langgraph 的 agent 突然挂掉了，重启 agent 后还能接着执行吗？怎么办？（换用持久化 Checkpointer）
-- 如何实现"回滚到某次执行的中间状态"？（用 `graph.get_state_history(config)` 获取历史，用 `graph.update_state` 修改指定 Checkpoint，再从该 Checkpoint invoke）
-
-> 相关来源：
-> - [天津Ai算法工程师面试笔记-联想集团篇（三）](https://www.xiaohongshu.com/explore/69085e590000000004017f5e) — 83赞
-> - [20260310阿里国际Agent实习一面](https://www.xiaohongshu.com/explore/69b02f230000000022023c75) — 50赞
+> [!example]- 原有代码／图示参考
+> 保留实现素材；代码未在本轮运行，API、示例参数和图中旧结论需按正文与实际版本核对。
+>
+>   ```python
+>   from langgraph.checkpoint.sqlite import SqliteSaver
+>   checkpointer = SqliteSaver.from_conn_string("checkpoints.db")
+>   graph = workflow.compile(checkpointer=checkpointer)
+>   ```
+>
 
 ---
 
@@ -296,104 +149,19 @@
 
 ---
 
-### Q8: LangChain 和 LangGraph 的区别是什么？
-
-**考察点：** 框架选型、对比分析
-**难度：** ⭐⭐（基础）
-
-**答案要点：**
-
-| 维度 | LangChain | LangGraph |
-|------|-----------|-----------|
-| **核心抽象** | Chain（线性/树状流程） | StateGraph（有向图，支持循环） |
-| **控制流** | 线性、有限分支 | 循环、任意图结构 |
-| **状态管理** | 依赖 Memory 对象，隐式传递 | 显式 State 对象，节点间共享 |
-| **持久化** | 无原生支持 | Checkpointer 原生持久化 |
-| **Human-in-loop** | 难以实现 | 原生支持 interrupt/resume |
-| **适用场景** | 简单 RAG、一次性问答、线性工作流 | 复杂 Agent、循环推理、Multi-Agent |
-| **学习曲线** | 相对简单 | 需理解图结构和 State 设计 |
-| **调试** | verbose/LangSmith | LangSmith + Checkpoint 时间旅行 |
-
-- **关系**：LangGraph 是 LangChain 生态的一部分（同一个 LangChain 团队开发），但设计理念不同；两者可以混用（LangGraph 节点内部可以用 LangChain 的 Retriever、Chain 等）
-- **趋势**：LangChain 官方推荐用 LangGraph 构建 Agent，LangChain 更多作为工具库（Retriever、OutputParser 等）而不是 Agent 框架使用
-
-**深入追问：**
-- 什么情况下继续用 LangChain 而不升级到 LangGraph？（已有稳定运行的简单 RAG 管道，迁移成本高；团队不熟悉图结构；任务确实是线性的）
-- LangGraph 能替代所有 LangChain 的功能吗？（不能完全替代，LangChain 的 Retriever、DocumentLoader、TextSplitter 等组件仍然很有价值）
-
-> 相关来源：
-> - [上海某初创公司，发面经攒功德🙏](https://www.xiaohongshu.com/explore/69a82dd2000000002800b15a) — 226赞
-> - [面试官最爱问的大模型八股文题目-Agent篇](https://www.xiaohongshu.com/explore/6988a338000000001d02613b) — 176赞
-
----
-
 ### Q9: 多用户并发下，LangChain 的 Memory 怎么做隔离？怎么保证线程安全？
 
-**考察点：** LangChain 工程实战，并发安全
-**难度：** ⭐⭐⭐（进阶）
+正文：[[Agent面试复习/04-长期记忆#★★☆ 9. 多 Agent 共享与安全如何设计？|多 Agent 共享与安全如何设计？]]；[[Agent面试复习/06-状态与可靠执行#★★☆ 6. 并行更新、Lease 过期和迟到响应如何防覆盖？|并行更新、Lease 过期和迟到响应如何防覆盖？]]。
 
-**答案要点：**
-- **问题根源**：`ConversationBufferMemory` 等 LangChain Memory 对象默认是**单实例有状态**的，如果多个用户共享同一个 Memory 实例，会导致历史记录串扰
+`thread_id`／namespace 是定位与组织机制，服务端还需验证其所属主体；async coroutine 不自动隔离共享可变对象。
 
-- **隔离方案**：
-  1. **按用户实例化独立 Memory**：每个用户/会话创建独立的 Memory 实例，存入字典 `session_id -> memory`
-  2. **使用外部存储后端**：
-     - `RedisChatMessageHistory`：以 `session_id` 为 key 存储每个用户的对话历史
-     - `DynamoDBChatMessageHistory`：AWS 环境下的持久化方案
-     - `MongoDBChatMessageHistory`：MongoDB 后端
-  3. **LangGraph 的 `thread_id`**：换用 LangGraph 后，天然用 `thread_id` 隔离不同用户的 State，推荐方案
-
-- **线程安全保证**：
-  - Python 的 `asyncio` 事件循环：使用 `chain.ainvoke()` 异步调用，每个请求独立 coroutine，内存隔离
-  - 避免共享 mutable 状态：不要用全局变量存 Memory，每次请求从存储后端加载
-  - 如必须共享对象，用 `threading.Lock` 或 `asyncio.Lock` 保护
-
-- **生产推荐架构**：
-  ```
-  请求 -> 从 Redis 加载 session 历史 -> 构建 Memory 实例 -> 执行 Chain -> 保存更新历史到 Redis -> 返回响应
-  ```
-
-**深入追问：**
-- 面试官追问：如果用 FastAPI + LangChain，每个请求的 Memory 生命周期怎么管理？（在 FastAPI 的依赖注入中，按 `session_id` 加载 RedisChatMessageHistory，请求结束自动持久化）
-
-> 相关来源：
-> - [面试官最爱问的大模型八股文题目-Agent篇](https://www.xiaohongshu.com/explore/6988a338000000001d02613b) — 176赞
-
----
-
-### Q10: LangChain 的 Context 管理有哪四种策略？底层逻辑是什么？
-
-**考察点：** Agent 上下文管理，LangChain 官方文档
-**难度：** ⭐⭐⭐（进阶）
-
-**答案要点：**
-LangChain 官方文档将上下文（Memory）管理归纳为四种操作，理解其**底层逻辑**而不只是记名词是面试区分度所在：
-
-- **Write（写入）**：将信息显式存入记忆系统
-  - 底层逻辑：LLM 提取信息 → 存入向量数据库/键值存储
-  - 场景：用户提到"我叫小明"→ 主动存入长期记忆
-
-- **Select（选择）**：从记忆中检索相关历史
-  - 底层逻辑：当前消息 Embedding → 向量相似度检索 → 取 Top-K 相关记忆注入 Prompt
-  - 场景：新一轮对话时，检索与当前话题相关的历史片段
-
-- **Compress（压缩）**：当上下文过长时压缩历史
-  - 底层逻辑：LLM 对历史对话做摘要 → 用一条摘要替换多轮历史（`ConversationSummaryMemory`）
-  - 场景：对话超过 N 轮时自动触发摘要，防止 Token 溢出
-
-- **Isolate（隔离）**：不同任务/子 Agent 使用独立的记忆空间
-  - 底层逻辑：维护多个 Memory 实例或用命名空间隔离存储 Key
-  - 场景：Multi-Agent 中每个子 Agent 有独立记忆，避免互相干扰
-
-- **为什么需要这四种策略**：LLM 上下文窗口有限（本质约束），所以需要主动管理"什么该记、怎么记、记多久、谁能读"
-
-**深入追问：**
-- 阿里面试被追问"长记忆机制"：长期记忆的写入时机怎么设计？（对话结束时异步提取关键事实写入；或在关键节点（如用户主动声明信息）即时写入）
-- 如何判断一条历史记忆是否仍然"有效"？（加时间戳 + 重要性分数，超过 TTL 的记忆降权或清除）
-
-> 相关来源：
-> - [上下文概念混乱，读完官方文档全清楚了](https://www.xiaohongshu.com/explore/69ac197f000000001b01d86f) — 42赞
-> - [面试官最爱问的大模型八股文题目-Agent篇](https://www.xiaohongshu.com/explore/6988a338000000001d02613b) — 176赞
+> [!example]- 原有代码／图示参考
+> 保留实现素材；代码未在本轮运行，API、示例参数和图中旧结论需按正文与实际版本核对。
+>
+>   ```
+>   请求 -> 从 Redis 加载 session 历史 -> 构建 Memory 实例 -> 执行 Chain -> 保存更新历史到 Redis -> 返回响应
+>   ```
+>
 
 ---
 

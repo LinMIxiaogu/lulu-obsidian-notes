@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RoBERTa 意图识别 SFT · 训练实操与面试笔记</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F5F7FB;
+  --surface:#FFFFFF;
+  --surface-2:#EEF2F8;
+  --ink:#15202F;
+  --ink-2:#43536A;
+  --ink-3:#7C8BA1;
+  --line:#E2E8F1;
+  --line-2:#D3DCE8;
+  --primary:#2D4ECC;
+  --primary-700:#233FAB;
+  --primary-soft:#E9EDFC;
+  --data:#C2410C;
+  --data-soft:#FBEEE5;
+  --good:#0E7C57;
+  --good-soft:#E4F4ED;
+  --warn:#B45309;
+  --mono:"JetBrains Mono","SF Mono",ui-monospace,"Cascadia Code",Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans SC","Segoe UI",sans-serif;
+  --sidebar-w:296px;
+  --shadow:0 1px 2px rgba(21,32,47,.04),0 8px 24px -12px rgba(21,32,47,.10);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font-family:var(--sans);font-size:16px;line-height:1.72;
+  -webkit-font-smoothing:antialiased;
+}
+::selection{background:var(--primary-soft);color:var(--primary-700)}
+
+/* ---------- layout ---------- */
+.app{display:flex;min-height:100vh}
+.content{flex:1;min-width:0;max-width:920px;margin:0 auto;padding:0 40px 120px}
+
+/* ---------- sidebar ---------- */
+.sidebar{
+  width:var(--sidebar-w);flex:0 0 var(--sidebar-w);
+  position:sticky;top:0;align-self:flex-start;height:100vh;
+  background:var(--surface);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;transition:transform .28s ease;z-index:40;
+}
+.sb-head{
+  padding:22px 22px 16px;border-bottom:1px solid var(--line);
+}
+.sb-kicker{
+  font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--data);font-weight:500;display:flex;align-items:center;gap:7px;
+}
+.sb-kicker::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--data)}
+.sb-title{font-size:15.5px;font-weight:700;margin:9px 0 2px;letter-spacing:-.01em}
+.sb-sub{font-size:12.5px;color:var(--ink-3);font-family:var(--mono)}
+.sb-nav{overflow-y:auto;padding:12px 12px 28px;flex:1}
+.sb-nav::-webkit-scrollbar{width:8px}
+.sb-nav::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:8px}
+
+.nav-group{margin-bottom:6px}
+.group-btn{
+  width:100%;background:none;border:0;cursor:pointer;text-align:left;
+  display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:9px;
+  font-family:var(--sans);font-size:12px;font-weight:700;letter-spacing:.04em;
+  color:var(--ink-2);text-transform:uppercase;transition:background .15s;
+}
+.group-btn:hover{background:var(--surface-2)}
+.group-btn .chev{margin-left:auto;transition:transform .22s;color:var(--ink-3);font-size:13px}
+.nav-group.collapsed .chev{transform:rotate(-90deg)}
+.group-items{overflow:hidden;transition:height .26s ease}
+.nav-group.collapsed .group-items{height:0!important}
+
+.nav-link{
+  display:flex;align-items:baseline;gap:10px;
+  padding:7px 11px 7px 12px;margin:1px 0;border-radius:8px;
+  color:var(--ink-2);text-decoration:none;font-size:13.5px;line-height:1.45;
+  border-left:2px solid transparent;transition:background .14s,color .14s;
+}
+.nav-link:hover{background:var(--surface-2);color:var(--ink)}
+.nav-link.active{background:var(--primary-soft);color:var(--primary-700);font-weight:600;border-left-color:var(--primary)}
+.nav-num{font-family:var(--mono);font-size:11px;color:var(--ink-3);flex:0 0 18px}
+.nav-link.active .nav-num{color:var(--primary)}
+
+/* ---------- topbar (mobile) ---------- */
+.topbar{
+  display:none;position:sticky;top:0;z-index:30;
+  background:rgba(255,255,255,.86);backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line);padding:12px 18px;align-items:center;gap:12px;
+}
+.burger{
+  width:38px;height:38px;border:1px solid var(--line-2);border-radius:9px;background:var(--surface);
+  display:grid;place-items:center;cursor:pointer;flex:0 0 auto;
+}
+.burger span{display:block;width:16px;height:2px;background:var(--ink);position:relative}
+.burger span::before,.burger span::after{content:"";position:absolute;left:0;width:16px;height:2px;background:var(--ink)}
+.burger span::before{top:-5px}.burger span::after{top:5px}
+.topbar-title{font-size:14px;font-weight:700}
+.scrim{display:none;position:fixed;inset:0;background:rgba(21,32,47,.34);z-index:35}
+
+/* ---------- hero ---------- */
+.hero{padding:62px 0 30px}
+.hero-kicker{
+  font-family:var(--mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--primary);font-weight:500;margin-bottom:18px;
+}
+.hero h1{
+  font-size:40px;line-height:1.12;letter-spacing:-.025em;margin:0 0 16px;font-weight:700;
+}
+.hero h1 em{font-style:normal;color:var(--primary)}
+.hero-lead{font-size:17px;color:var(--ink-2);max-width:660px;margin:0}
+
+.runstrip{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:1px;margin:34px 0 10px;
+  background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow);
+}
+.run-cell{background:var(--surface);padding:16px 18px}
+.run-cell .k{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+.run-cell .v{font-family:var(--mono);font-size:20px;font-weight:700;color:var(--ink);margin-top:5px;letter-spacing:-.01em}
+.run-cell .v small{font-size:12px;color:var(--ink-3);font-weight:500}
+.run-foot{
+  font-family:var(--mono);font-size:12px;color:var(--ink-3);margin-top:14px;
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+}
+.run-foot code{background:var(--surface-2);padding:2px 7px;border-radius:5px;color:var(--ink-2)}
+
+/* ---------- sections ---------- */
+.part-rule{
+  display:flex;align-items:center;gap:16px;margin:74px 0 8px;
+}
+.part-rule .pr-tag{
+  font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--data);background:var(--data-soft);padding:5px 11px;border-radius:7px;white-space:nowrap;
+}
+.part-rule .pr-line{height:1px;background:var(--line-2);flex:1}
+
+section{scroll-margin-top:24px;padding:38px 0 4px;border-top:1px solid transparent}
+section h2{
+  font-size:25px;letter-spacing:-.02em;font-weight:700;margin:0 0 6px;display:flex;align-items:baseline;gap:12px;
+}
+section h2 .sn{font-family:var(--mono);font-size:15px;color:var(--primary);font-weight:700;flex:0 0 auto}
+.sec-lead{color:var(--ink-2);font-size:15.5px;margin:0 0 22px}
+section h3{font-size:17px;font-weight:700;margin:30px 0 8px;letter-spacing:-.01em}
+section h4{font-size:14.5px;font-weight:700;margin:20px 0 6px;color:var(--ink)}
+section p{margin:0 0 14px;color:var(--ink-2)}
+section p strong{color:var(--ink);font-weight:600}
+section ul{margin:6px 0 16px;padding-left:0;list-style:none}
+section ul li{position:relative;padding-left:20px;margin:7px 0;color:var(--ink-2)}
+section ul li::before{content:"";position:absolute;left:4px;top:11px;width:5px;height:5px;border-radius:1.5px;background:var(--primary);transform:rotate(45deg)}
+section ul li strong{color:var(--ink)}
+
+/* inline code + data chips */
+code{font-family:var(--mono);font-size:.88em;background:var(--surface-2);padding:1.5px 6px;border-radius:5px;color:var(--primary-700)}
+.chip{
+  font-family:var(--mono);font-size:11.5px;font-weight:500;color:var(--data);
+  background:var(--data-soft);border:1px solid #F1D9C9;border-radius:6px;
+  padding:2px 8px 2px 7px;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;vertical-align:middle;
+}
+.chip::before{content:"\25B8";font-size:9px;color:var(--data)}
+
+/* code block */
+.code{
+  background:#0F1726;border-radius:12px;padding:16px 18px;margin:14px 0 18px;overflow-x:auto;
+  font-family:var(--mono);font-size:13px;line-height:1.7;color:#C9D4E6;box-shadow:var(--shadow);
+}
+.code .cm{color:#6B7A93}
+.code .kw{color:#7FA7FF}
+.code .st{color:#8FD6A8}
+.code .nm{color:#E6B17E}
+.code .fn{color:#C8A0FF}
+
+/* callout */
+.note{
+  border:1px solid var(--line);border-left:3px solid var(--primary);background:var(--surface);
+  border-radius:0 11px 11px 0;padding:14px 18px;margin:16px 0;box-shadow:var(--shadow);
+}
+.note.data{border-left-color:var(--data)}
+.note.warn{border-left-color:var(--warn)}
+.note .nh{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--primary);margin-bottom:5px}
+.note.data .nh{color:var(--data)}
+.note.warn .nh{color:var(--warn)}
+.note p{margin:0;font-size:14.5px;color:var(--ink-2)}
+.note p+p{margin-top:8px}
+
+/* cards (key/value practical config) */
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:18px 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:15px 17px;box-shadow:var(--shadow)}
+.card .ck{font-family:var(--mono);font-size:12px;color:var(--ink-3);font-weight:500}
+.card .cv{font-family:var(--mono);font-size:18px;font-weight:700;color:var(--ink);margin:4px 0 6px}
+.card .cd{font-size:13px;color:var(--ink-2);line-height:1.5}
+
+/* table */
+.tbl-wrap{overflow-x:auto;margin:18px 0;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--surface)}
+thead th{
+  background:var(--surface-2);text-align:left;padding:11px 15px;font-size:12px;font-weight:700;
+  letter-spacing:.03em;text-transform:uppercase;color:var(--ink-2);border-bottom:1px solid var(--line-2);
+}
+tbody td{padding:10px 15px;border-bottom:1px solid var(--line);color:var(--ink-2)}
+tbody tr:last-child td{border-bottom:0}
+tbody td:first-child{font-weight:600;color:var(--ink)}
+td.mono,th.mono{font-family:var(--mono)}
+tr.hl td{background:var(--good-soft)}
+tr.hl td:first-child{color:var(--good)}
+.tag-good{color:var(--good);font-weight:700}
+
+/* bad-case list */
+.bc{display:flex;flex-direction:column;gap:9px;margin:16px 0}
+.bc-item{
+  background:var(--surface);border:1px solid var(--line);border-radius:11px;
+  padding:12px 15px;box-shadow:var(--shadow);
+}
+.bc-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;font-family:var(--mono);font-size:11.5px}
+.bc-true{background:var(--good-soft);color:var(--good);padding:2px 8px;border-radius:5px;font-weight:700}
+.bc-pred{background:var(--data-soft);color:var(--data);padding:2px 8px;border-radius:5px;font-weight:700}
+.bc-conf{color:var(--ink-3);margin-left:auto}
+.bc-text{font-size:14px;color:var(--ink);line-height:1.55}
+
+/* QA */
+.qa{margin:14px 0;border:1px solid var(--line);border-radius:13px;background:var(--surface);overflow:hidden;box-shadow:var(--shadow)}
+.qa summary{
+  list-style:none;cursor:pointer;padding:16px 20px;display:flex;align-items:flex-start;gap:13px;
+  font-weight:700;font-size:15.5px;color:var(--ink);transition:background .15s;
+}
+.qa summary::-webkit-details-marker{display:none}
+.qa summary:hover{background:var(--surface-2)}
+.qa summary .qn{font-family:var(--mono);font-size:13px;color:var(--primary);flex:0 0 auto;font-weight:700;margin-top:1px}
+.qa summary .qx{margin-left:auto;flex:0 0 auto;color:var(--ink-3);font-size:20px;line-height:1;transition:transform .22s;margin-top:-1px}
+.qa[open] summary .qx{transform:rotate(45deg)}
+.qa .qbody{padding:2px 20px 20px 46px;border-top:1px solid var(--line)}
+.qa .qbody p{margin:12px 0;font-size:14.5px}
+.qa .qbody p:first-child{margin-top:14px}
+.qpoint{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--data);margin:14px 0 2px}
+.qref{border-left:3px solid var(--primary-soft);padding:2px 0 2px 15px;margin:8px 0;color:var(--ink-2);font-size:14.5px}
+.qfollow{background:var(--surface-2);border-radius:9px;padding:11px 15px;margin-top:14px;font-size:13.5px}
+.qfollow b{color:var(--ink)}
+
+/* speed table chapter intro */
+.cheat td:first-child{white-space:nowrap}
+
+footer{margin-top:80px;padding-top:26px;border-top:1px solid var(--line);font-size:13px;color:var(--ink-3);font-family:var(--mono)}
+
+@media(max-width:920px){
+  .sidebar{position:fixed;inset:0 auto 0 0;transform:translateX(-100%);box-shadow:0 0 40px rgba(0,0,0,.18)}
+  .sidebar.open{transform:translateX(0)}
+  .topbar{display:flex}
+  .scrim.show{display:block}
+  .content{padding:0 22px 90px}
+  .hero{padding:34px 0 18px}
+  .hero h1{font-size:31px}
+  .runstrip{grid-template-columns:repeat(2,1fr)}
+  .cards{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* ---- collapsible modules ---- */
+.tbtn{font-family:var(--mono);font-size:12.5px;font-weight:500;color:var(--ink-2);
+  background:var(--surface);border:1px solid var(--line-2);border-radius:9px;
+  padding:6px 13px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;
+  transition:border-color .15s,color .15s;box-shadow:var(--shadow);white-space:nowrap;flex:0 0 auto}
+.tbtn:hover{border-color:var(--primary);color:var(--primary-700)}
+.tbtn::before{content:"\2296";font-size:13px}
+.tbtn[data-state="closed"]::before{content:"\2295"}
+
+section.module{
+  background:var(--surface);border:1px solid var(--line);border-radius:16px;
+  margin:16px 0;box-shadow:var(--shadow);padding:0 28px 24px;
+  scroll-margin-top:16px;overflow:hidden;border-top:1px solid var(--line);
+}
+section.module > h2{
+  margin:0 -28px 20px;padding:18px 28px;cursor:pointer;user-select:none;
+  align-items:center;border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,#FFFFFF,#F6F9FC);transition:background .15s;
+}
+section.module > h2:hover{background:linear-gradient(180deg,#FCFDFF,#ECF1F8)}
+section.module > h2:focus-visible{outline:2px solid var(--primary);outline-offset:-3px;border-radius:4px}
+section.module > h2::after{
+  content:"\25BE";margin-left:auto;color:var(--ink-3);font-size:13px;font-family:var(--mono);
+  transition:transform .24s ease;flex:0 0 auto;
+}
+section.module > h2:hover::after{color:var(--primary)}
+section.module.collapsed{padding-bottom:0}
+section.module.collapsed > h2{margin-bottom:0;border-bottom-color:transparent}
+section.module.collapsed > h2::after{transform:rotate(-90deg)}
+section.module.collapsed > :not(h2){display:none}
+@media(max-width:920px){
+  section.module{padding:0 18px 20px}
+  section.module > h2{margin:0 -18px 16px;padding:15px 18px}
+}
+
+/* ---- sidebar collapse (desktop) ---- */
+.sb-head{display:flex;align-items:flex-start;gap:10px}
+.sb-head-text{flex:1;min-width:0}
+.sb-collapse{
+  flex:0 0 auto;width:30px;height:30px;margin-top:-2px;
+  border:1px solid var(--line-2);border-radius:8px;background:var(--surface);
+  display:grid;place-items:center;cursor:pointer;color:var(--ink-2);
+  font-size:15px;line-height:1;transition:border-color .15s,color .15s;
+}
+.sb-collapse:hover{border-color:var(--primary);color:var(--primary-700)}
+.sb-open{
+  position:fixed;top:16px;left:16px;z-index:50;
+  height:38px;padding:0 14px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface);
+  align-items:center;gap:6px;cursor:pointer;box-shadow:var(--shadow);
+  font-family:var(--mono);font-size:13px;color:var(--ink-2);display:none;
+  transition:border-color .15s,color .15s;
+}
+.sb-open:hover{border-color:var(--primary);color:var(--primary-700)}
+@media(min-width:921px){
+  .sidebar{transition:flex-basis .28s ease,opacity .22s ease}
+  .sidebar.collapsed{flex-basis:0;width:0;min-width:0;opacity:0;overflow:hidden;
+    border-right-color:transparent;pointer-events:none}
+  .sb-open.show{display:inline-flex}
+}
+@media(max-width:920px){
+  .sb-collapse{display:none}
+  .sb-open{display:none!important}
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <button class="burger" id="burger" aria-label="打开目录"><span></span></button>
+  <div class="topbar-title">RoBERTa 意图识别 · 训练笔记</div>
+</div>
+<div class="scrim" id="scrim"></div>
+
+<div class="app">
+  <button class="sb-open" id="sbOpen" aria-label="展开目录">☰&nbsp;目录</button>
+  <!-- ===================== SIDEBAR ===================== -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-head">
+      <div class="sb-head-text">
+        <div class="sb-kicker">Training Notebook</div>
+        <div class="sb-title">意图识别 SFT 实操 + 面试</div>
+        <div class="sb-sub">roberta-wwm-ext-large · 5-class</div>
+      </div>
+      <button class="sb-collapse" id="sbCollapse" aria-label="收起目录" title="收起目录">«</button>
+    </div>
+    <nav class="sb-nav" id="nav">
+      <div class="nav-group" data-group="train">
+        <button class="group-btn">训练实操要点<span class="chev">▾</span></button>
+        <div class="group-items">
+          <a class="nav-link" href="#overview"><span class="nav-num">01</span>本次训练总览</a>
+          <a class="nav-link" href="#data"><span class="nav-num">02</span>数据构造与输入格式</a>
+          <a class="nav-link" href="#model"><span class="nav-num">03</span>模型选型与混合精度</a>
+          <a class="nav-link" href="#hparams"><span class="nav-num">04</span>关键训练超参</a>
+          <a class="nav-link" href="#fgm"><span class="nav-num">05</span>FGM 对抗训练</a>
+          <a class="nav-link" href="#loop"><span class="nav-num">06</span>train_epoch 训练循环</a>
+          <a class="nav-link" href="#eval"><span class="nav-num">07</span>评估指标与早停</a>
+          <a class="nav-link" href="#badcase"><span class="nav-num">08</span>误分类分析（实测）</a>
+          <a class="nav-link" href="#threshold"><span class="nav-num">09</span>置信度阈值兜底</a>
+          <a class="nav-link" href="#deploy"><span class="nav-num">10</span>部署上线</a>
+        </div>
+      </div>
+      <div class="nav-group" data-group="qa">
+        <button class="group-btn">面试高频问答<span class="chev">▾</span></button>
+        <div class="group-items">
+          <a class="nav-link" href="#qa-select"><span class="nav-num">A</span>技术选型</a>
+          <a class="nav-link" href="#qa-theory"><span class="nav-num">B</span>BERT 原理</a>
+          <a class="nav-link" href="#qa-finetune"><span class="nav-num">C</span>微调全流程</a>
+          <a class="nav-link" href="#qa-effect"><span class="nav-num">D</span>效果评估</a>
+          <a class="nav-link" href="#qa-data"><span class="nav-num">E</span>数据质量</a>
+          <a class="nav-link" href="#qa-deploy"><span class="nav-num">F</span>部署工程</a>
+          <a class="nav-link" href="#qa-cheat"><span class="nav-num">★</span>速查表</a>
+        </div>
+      </div>
+    </nav>
+  </aside>
+
+  <!-- ===================== CONTENT ===================== -->
+  <main class="content">
+
+    <!-- HERO -->
+    <header class="hero">
+      <div class="hero-kicker">SFT · Intent Classification</div>
+      <h1>用 <em>RoBERTa-Large</em> 微调做<br>5 分类意图路由</h1>
+      <p class="hero-lead">把秒级的大模型意图判断换成毫秒级的编码器分类。下面是这次训练从数据构造、超参选择、对抗训练到误分类分析、置信度兜底的完整实操记录，所有数字均取自本次训练日志。</p>
+
+      <div class="runstrip">
+        <div class="run-cell"><div class="k">训练 / 验证 / 测试</div><div class="v">15998<small> / 1998 / 2004</small></div></div>
+        <div class="run-cell"><div class="k">参数量</div><div class="v">3.26<small> 亿</small></div></div>
+        <div class="run-cell"><div class="k">测试 F1（阈值0.5）</div><div class="v">0.895</div></div>
+        <div class="run-cell"><div class="k">推理延迟</div><div class="v">20–50<small> ms</small></div></div>
+      </div>
+      <div class="run-foot">
+        <span class="chip">实测 · train.log</span>
+        <code>hfl/chinese-roberta-wwm-ext-large</code> · <code>bf16</code> · <code>FGM ε=1.0</code> · 单卡 RTX PRO 6000 (95GB)
+      </div>
+    </header>
+
+    <div class="part-rule"><span class="pr-tag">Part Ⅰ · 训练实操</span><span class="pr-line"></span><button id="toggleAll" class="tbtn" data-state="open">全部折叠</button></div>
+
+    <!-- 01 OVERVIEW -->
+    <section id="overview" class="module">
+      <h2><span class="sn">01</span>本次训练总览</h2>
+      <p class="sec-lead">先建立全局视角：任务是什么、数据多大、用什么模型、最终跑出什么结果，再逐个拆要点。</p>
+      <p>任务本质是<strong>多轮对话意图分类</strong>——给定用户当前消息（含历史上下文），判断属于 5 类中的哪一类：</p>
+      <ul>
+        <li><strong>route</strong> 行程路线规划 · <strong>hotel</strong> 住宿 · <strong>transportation</strong> 交通 · <strong>combined</strong> 多意图综合 · <strong>other</strong> 其他</li>
+      </ul>
+      <p>它不是生成任务，所以不需要大模型的"理解+生成"能力。RoBERTa 编码器一次前向就能输出 5 个类别的概率，取 argmax 即可。这是整套方案"延迟从秒级降到毫秒级"的根本原因。</p>
+      <div class="cards">
+        <div class="card"><div class="ck">data / 标签</div><div class="cv">5 classes</div><div class="cd">combined · hotel · other · route · transportation，各类基本均衡</div></div>
+        <div class="card"><div class="ck">model / 主干</div><div class="cv">RoBERTa-L</div><div class="cd">哈工大中文版 wwm-ext-large，24 层 · 1024 维 · 16 头</div></div>
+        <div class="card"><div class="ck">train / 步数</div><div class="cv">25000</div><div class="cd">AdamW + cosine，warmup 2500 步（前 10%）</div></div>
+        <div class="card"><div class="ck">eval / 错误率</div><div class="cv">11.6%</div><div class="cd">测试集 233 / 2004 错分，主要集中在 combined 边界</div></div>
+      </div>
+    </section>
+
+    <!-- 02 DATA -->
+    <section id="data" class="module">
+      <h2><span class="sn">02</span>数据构造与输入格式</h2>
+      <p class="sec-lead">这一步决定了模型"看到什么"。多轮对话怎么拼，是这套方案里最容易讲出实操深度的地方。</p>
+
+      <h3>原始数据是二次嵌套的 JSON</h3>
+      <p>每条样本的 <code>text</code> 字段本身是一段 JSON 字符串，需要二次解析成对话列表，再从中切出"历史"和"当前消息"：</p>
+      <div class="code"><span class="cm"># src/data_processor.py · __getitem__</span><br>messages = json.loads(raw_text)        <span class="cm"># 二次解析对话列表</span><br>current_msg  = <span class="cm"># 从后往前找最后一条 type=="human"</span><br>history_text = <span class="st">"用户：… 助手：…"</span>  <span class="cm"># 之前所有消息拼成历史</span></div>
+
+      <h3>用 text_pair 而不是直接拼接</h3>
+      <p>关键决策：历史消息作为 <strong>Sentence A</strong>，当前用户消息作为 <strong>Sentence B</strong>，交给 tokenizer 的 <code>text_pair</code> 入口，而不是把所有 token 拼成一句：</p>
+      <div class="code">tokenizer(text=history_text, text_pair=current_msg)<br><span class="cm"># → [CLS] 用户：我要去北京 助手：好的 [SEP] 帮我订机票 [SEP]</span><br><span class="cm">#      └────────── segment A ──────────┘     └─ segment B ─┘</span></div>
+      <p>这样做的核心收益是 <strong>Segment Embedding</strong>：BERT 原生支持双句输入，A/B 两段会被打上不同的段嵌入，模型能明确区分"哪些是背景上下文、哪些是要分类的当前主体"，注意力更容易聚焦在最后一条消息上——而它通常最能反映用户当下意图。</p>
+
+      <div class="note data">
+        <div class="nh">日志实测 · 真实模型输入</div>
+        <p>训练启动时会 decode 打印第一条样本，确认拼接无误：</p>
+        <p><code>训练样本 0 | label=route | 有效长度=4 | [SEP]位置=[3]</code><br><code>[CLS] 新 疆 [SEP]</code></p>
+        <p>这条只有一轮、且当前消息极短（"新疆"），history 为空、text_pair 就是唯一消息——相当于退化成单句分类。这类短样本也正是后面误分类的高发区（见 §08）。</p>
+      </div>
+    </section>
+
+    <!-- 03 MODEL -->
+    <section id="model" class="module">
+      <h2><span class="sn">03</span>模型选型与混合精度</h2>
+      <p class="sec-lead">为什么是 RoBERTa-Large、为什么用 bf16，这两个选择都能直接报出实测依据。</p>
+
+      <h3>RoBERTa-Large 而非 Base</h3>
+      <p>选 <code>hfl/chinese-roberta-wwm-ext-large</code> 有三点考虑：中文 NLU benchmark 表现靠前、HuggingFace 权重现成、Large 比 Base 在这个 5 分类上 F1 高约 3 个点而延迟只多十几毫秒。日志里模型加载后的参数量印证了规模：</p>
+      <div class="cards">
+        <div class="card"><div class="ck">total params</div><div class="cv">325,786,117</div><div class="cd">≈ 3.26 亿，对应 RoBERTa-Large；全部可训练（非冻结微调）</div></div>
+        <div class="card"><div class="ck">hidden_size</div><div class="cv">1024</div><div class="cd">每个 token 的向量维度；必须与分类头输入严格匹配，否则报错</div></div>
+        <div class="card"><div class="ck">max_length</div><div class="cv">512</div><div class="cd">序列最长 token 数；large 位置编码上限即 512，超长历史会从最早处截断</div></div>
+        <div class="card"><div class="ck">分类层</div><div class="cv">1024 → 5</div><div class="cd">Dropout(0.1) → Linear(1024,5)，随机初始化，从零学分类</div></div>
+      </div>
+      <div class="note warn">
+        <div class="nh">易混点 · 别答错</div>
+        <p><code>max_length</code> 是序列<strong>长度</strong>（最多多少个 token），<code>hidden_size</code> 是每个 token 的向量<strong>宽度</strong>（1024 维）——两个完全不同维度的概念。一篇文章最多写 512 个字 vs 每个字用 1024 维表示含义。</p>
+      </div>
+
+      <h3>BFloat16 混合精度</h3>
+      <p>日志确认该卡支持 <code>BFloat16</code> 与 <code>Flash Attention 2</code>，因此用 bf16 训练：速度提升约 40%、显存减半，且 bf16 动态范围大、无需 loss scaling（<code>无需梯度缩放</code>），分类精度无损。</p>
+    </section>
+
+    <!-- 04 HPARAMS -->
+    <section id="hparams" class="module">
+      <h2><span class="sn">04</span>关键训练超参</h2>
+      <p class="sec-lead">这一段是工程深度的主战场。每个超参不光给值，更要能说清"为什么是它、调大调小各出什么问题"。</p>
+
+      <h3>差分学习率（最重要的一个）</h3>
+      <p>SFT 不是只训分类头——主干和分类头<strong>都在更新</strong>，只是速度不同。原因在于两者初始状态天差地别：</p>
+      <ul>
+        <li><strong>BERT 主干</strong>（3.26 亿参数）已在大规模中文语料预训练，权重含丰富语言知识，只需<strong>温和微调</strong>，大 lr 会冲掉预训练知识造成灾难性遗忘。</li>
+        <li><strong>分类头</strong>（几千参数）随机初始化，完全从零学，需要<strong>大 lr 快速收敛</strong>。</li>
+      </ul>
+      <div class="code"><span class="cm"># src/trainer.py 实测日志</span><br>BERT主干学习率: <span class="nm">2e-05</span>   BERT参数组: <span class="nm">391</span><br>分类头学习率:   <span class="nm">1e-04</span>   分类头参数组: <span class="nm">4</span><br>优化器: AdamW   调度器: cosine   总步数: 25000   预热: 2500</div>
+      <p>统一用 2e-5 → 分类头学太慢；统一用 1e-4 → 主干被破坏。所以分开设，各取所需，这就是差分学习率的核心。</p>
+
+      <h3>warmup + cosine 衰减</h3>
+      <p>学习率不从目标值直接开始，而是前 <code>2500</code> 步（总步数的 10%）从 0 线性升到目标值，之后按余弦曲线衰减。预热是为了避免模型初期"什么都不懂"时大幅更新走错方向——类比发动机冷启动要先热车。</p>
+
+      <h3>weight_decay 权重衰减（L2 正则）</h3>
+      <p>过拟合时模型某些参数会变得异常大（在死记特定样本）。在 loss 里加入 <code>0.01 × Σwᵢ²</code> 的惩罚项，参数越大惩罚越大，逼模型保持参数均匀、只学真正有用的规律。系数 0.01 是经验平衡值：太大欠拟合、太小没效果。</p>
+
+      <h3>梯度裁剪 max_grad_norm=1.0</h3>
+      <p>Transformer 微调偶尔会因一条脏数据出现梯度爆炸，一次更新就把参数跑飞。裁剪设一个范数上限，超过就<strong>等比例压缩、方向不变只压幅度</strong>。顺序很关键——必须在 <code>optimizer.step()</code> 之前裁剪：</p>
+      <div class="code">torch.nn.utils.<span class="fn">clip_grad_norm_</span>(model.parameters(), max_norm=<span class="nm">1.0</span>)<br>optimizer.<span class="fn">step</span>()   <span class="cm"># 先裁剪、再更新</span></div>
+
+      <h3>batch / 梯度累积 / shuffle 等</h3>
+      <ul>
+        <li><strong>梯度累积</strong>：攒 N 个 batch 的梯度再更新一次，等效放大 batch_size 而显存占用不变；注意 loss 要先 <code>/ N</code>，否则梯度被放大 N 倍。</li>
+        <li><strong>num_workers</strong>：多进程把数据预读到 CPU 内存形成流水线，GPU 训当前 batch 时下一批已备好，消除 GPU 空转等待。</li>
+        <li><strong>shuffle</strong>：每个 epoch 重排索引，避免按类别排列导致的前期类别偏置和 batch 内类别不均；验证/测试集 <code>shuffle=False</code>。</li>
+        <li><strong>dropout=0.1</strong>：仅训练时随机置零 10% 神经元防过拟合，<code>model.eval()</code> 后自动关闭。</li>
+      </ul>
+    </section>
+
+    <!-- 05 FGM -->
+    <section id="fgm" class="module">
+      <h2><span class="sn">05</span>FGM 对抗训练</h2>
+      <p class="sec-lead">这是让模型"抗扰动"的一招，能体现你不止会跑默认流程，还上了进阶 trick。</p>
+      <p>FGM（Fast Gradient Method）的思路：训练时故意在输入上加一点扰动，让模型在"被干扰的输入"上也能预测正确，从而对输入的微小变化更鲁棒。每个 batch 多做一步：</p>
+      <ul>
+        <li>正常前向+反向，得到 word embedding 的梯度方向；</li>
+        <li>沿梯度方向（让 loss 变大的方向）给 embedding 加扰动，制造"对模型最难的输入"；</li>
+        <li>用扰动后的 embedding 再前向+反向，两次梯度叠加后更新；</li>
+        <li>还原 embedding，去掉扰动。</li>
+      </ul>
+      <div class="note data">
+        <div class="nh">日志实测 · FGM 配置</div>
+        <p><code>启用 FGM 对抗训练: emb_name=bert.embeddings.word_embeddings, epsilon=1.0</code></p>
+        <p>扰动 = <code>ε × 梯度 / 梯度范数</code>。ε 控制幅度：太小（0.1）对抗效果弱，太大（3.0）破坏 embedding 训练不稳，本次取 <strong>1.0</strong>。只对 word embedding 这一层加扰动，不影响其他层。</p>
+      </div>
+    </section>
+
+    <!-- 06 LOOP -->
+    <section id="loop" class="module">
+      <h2><span class="sn">06</span>train_epoch 训练循环</h2>
+      <p class="sec-lead">把前面的要点串成一个 step 的完整生命周期，面试被要求"讲一遍训练流程"时就照这个骨架说。</p>
+      <div class="code"><span class="cm"># 一个 step 的完整流程</span><br><span class="kw">for</span> batch <span class="kw">in</span> dataloader:<br>&nbsp;&nbsp;batch = batch.to(device)               <span class="cm"># ① 数据搬到 GPU</span><br>&nbsp;&nbsp;loss, logits = model(batch)             <span class="cm"># ② 前向</span><br>&nbsp;&nbsp;loss = loss / accum_steps               <span class="cm">#   梯度累积先除</span><br>&nbsp;&nbsp;loss.<span class="fn">backward</span>()                        <span class="cm"># ③ 反向</span><br>&nbsp;&nbsp;fgm.<span class="fn">attack</span>(); model(batch).<span class="fn">backward</span>(); fgm.<span class="fn">restore</span>()  <span class="cm"># ④ FGM</span><br>&nbsp;&nbsp;<span class="fn">clip_grad_norm_</span>(...); optimizer.<span class="fn">step</span>(); scheduler.<span class="fn">step</span>()  <span class="cm"># ⑤ 裁剪+更新+调度</span><br>&nbsp;&nbsp;optimizer.<span class="fn">zero_grad</span>()<br>&nbsp;&nbsp;<span class="kw">if</span> step % eval_steps == 0: <span class="fn">validate</span>()  <span class="cm"># ⑥ 周期验证+早停+存最优</span></div>
+      <p>记 loss / lr / batch 准确率到 TensorBoard，每 <code>eval_steps=100</code> 步触发一次完整验证。</p>
+    </section>
+
+    <!-- 07 EVAL -->
+    <section id="eval" class="module">
+      <h2><span class="sn">07</span>评估指标与早停</h2>
+      <p class="sec-lead">能讲清 accuracy / precision / recall / f1 的区别，以及为什么早停盯 F1，是效果评估这一关的基本功。</p>
+
+      <h3>validate() 做了什么</h3>
+      <p>切 <code>model.eval()</code> 关 dropout、<code>torch.no_grad()</code> 省显存，遍历整个验证集收集预测，再用 sklearn 统一算指标。早停监控的是 <strong>weighted F1</strong>。</p>
+
+      <h3>四个指标，用混淆矩阵的语言说</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>指标</th><th>看哪里</th><th>回答的问题</th><th>低 = 什么问题</th></tr></thead>
+          <tbody>
+            <tr><td>Accuracy</td><td>对角线 / 总数</td><td>整体预测对了多少</td><td>总体差（类别不均时虚高）</td></tr>
+            <tr><td>Precision</td><td>某列 TP / 列和</td><td>说是 A 的，真的是 A 吗</td><td>误报多</td></tr>
+            <tr><td>Recall</td><td>某行 TP / 行和</td><td>真实的 A，找出来了吗</td><td>漏报多</td></tr>
+            <tr><td>F1</td><td>2PR/(P+R)</td><td>precision 与 recall 的综合</td><td>两者至少一个差</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><code>average='weighted'</code>：每类各算 F1 再按真实样本数加权平均，避免稀有类把整体拖偏。</p>
+
+      <h3>早停机制</h3>
+      <p>连续 N 次验证 F1 未提升超过 <code>min_delta=0.001</code> 就停止，并把历史最优权重存到 <code>outputs_new/best_model/</code>，推理用的是这个目录而非最后一个 checkpoint。1.6 万训练样本配 3.26 亿参数，过拟合风险高，早停是关键防线。</p>
+      <div class="note warn">
+        <div class="nh">口径待确认</div>
+        <p>两份笔记里 early-stopping patience 一处写 5、一处写 10。面试前以你的 <code>config.yaml</code> 实际值为准，统一成一个数字再开口。</p>
+      </div>
+    </section>
+
+    <!-- 08 BADCASE -->
+    <section id="badcase" class="module">
+      <h2><span class="sn">08</span>误分类分析（实测）</h2>
+      <p class="sec-lead">这一节全是真实 bad case。能拿出具体错例并说清成因，是"做过 error analysis"最有力的证明。</p>
+      <p>测试集 <span class="chip">实测 · bad_cases.json</span> 错分 <strong>233 / 2004（11.6%）</strong>，归纳为三类，且与标注边界问题强相关：</p>
+
+      <h3>① combined ↔ 单类别 互混（占比最大）</h3>
+      <p>多意图里某个意图特别强势时，模型倾向归到单类别；反之带"出发/路线"字样的单类被误判为 combined。</p>
+      <div class="bc">
+        <div class="bc-item"><div class="bc-meta"><span class="bc-true">真 combined</span><span class="bc-pred">预测 route</span><span class="bc-conf">conf 0.81</span></div><div class="bc-text">一家4口自驾去云南</div></div>
+        <div class="bc-item"><div class="bc-meta"><span class="bc-true">真 combined</span><span class="bc-pred">预测 route</span><span class="bc-conf">conf 0.53</span></div><div class="bc-text">4月5日从哈尔滨出发 前往江西旅游 5天四晚…请出一份详细攻略 包括 吃住行</div></div>
+        <div class="bc-item"><div class="bc-meta"><span class="bc-true">真 route</span><span class="bc-pred">预测 combined</span><span class="bc-conf">conf 0.93</span></div><div class="bc-text">本人目前住在桂林市临桂区，计划…到阳朔自驾游，规划两天一晚…酒店可考虑四星与五星</div></div>
+        <div class="bc-item"><div class="bc-meta"><span class="bc-true">真 combined</span><span class="bc-pred">预测 transportation</span><span class="bc-conf">conf 0.87</span></div><div class="bc-text">清明机票最便宜路线</div></div>
+      </div>
+
+      <h3>② 短文本 / 脱离上下文的当前轮无意图</h3>
+      <p>单条很短的消息，离开历史就无法判断意图——这类几乎必错，对应输入构造里那条 <code>[CLS] 新 疆 [SEP]</code> 的隐患。</p>
+      <div class="bc">
+        <div class="bc-item"><div class="bc-meta"><span class="bc-true">真 combined</span><span class="bc-pred">预测 route</span><span class="bc-conf">conf 0.96</span></div><div class="bc-text">两个人</div></div>
+        <div class="bc-item"><div class="bc-meta"><span class="bc-true">真 combined</span><span class="bc-pred">预测 transportation</span><span class="bc-conf">conf 0.93</span></div><div class="bc-text">5天的</div></div>
+        <div class="bc-item"><div class="bc-meta"><span class="bc-true">真 route</span><span class="bc-pred">预测 other</span><span class="bc-conf">conf 0.85</span></div><div class="bc-text">北京</div></div>
+        <div class="bc-item"><div class="bc-meta"><span class="bc-true">真 combined</span><span class="bc-pred">预测 transportation</span><span class="bc-conf">conf 0.79</span></div><div class="bc-text">需要</div></div>
+      </div>
+
+      <h3>③ 标注噪声 / 真正的 other</h3>
+      <p>有些其实是标注本身存疑或闲聊，可引到"错误样本重标注"和"标注一致性"的话题。</p>
+      <div class="bc">
+        <div class="bc-item"><div class="bc-meta"><span class="bc-true">真 other</span><span class="bc-pred">预测 transportation</span><span class="bc-conf">conf 0.77</span></div><div class="bc-text">你真傻逼</div></div>
+        <div class="bc-item"><div class="bc-meta"><span class="bc-true">真 other</span><span class="bc-pred">预测 route</span><span class="bc-conf">conf 0.46</span></div><div class="bc-text">亚洲四小龙有哪些</div></div>
+        <div class="bc-item"><div class="bc-meta"><span class="bc-true">真 other</span><span class="bc-pred">预测 route</span><span class="bc-conf">conf 0.92</span></div><div class="bc-text">我是旅行社的 我该怎么上线路</div></div>
+      </div>
+      <p>优化方向：扩 combined 类 hard case、对短文本补足上下文、把不一致样本回收重标注后再训练。</p>
+    </section>
+
+    <!-- 09 THRESHOLD -->
+    <section id="threshold" class="module">
+      <h2><span class="sn">09</span>置信度阈值兜底</h2>
+      <p class="sec-lead">线上用 softmax 概率做置信度，低于阈值的 case 回退到大模型——这张真实扫描表是讲"延迟/准确率 trade-off"的最佳弹药。</p>
+      <p>对测试集做了完整阈值扫描（<code>evaluate_with_confidence_threshold</code>）。阈值越高，只保留越有把握的预测，准确率越高但覆盖率越低：</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th class="mono">阈值</th><th class="mono">覆盖率</th><th class="mono">准确率</th><th class="mono">F1</th><th>含义</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">0.50</td><td class="mono">97.6%</td><td class="mono">0.897</td><td class="mono">0.895</td><td>几乎全收，等于不兜底</td></tr>
+            <tr><td class="mono">0.70</td><td class="mono">89.9%</td><td class="mono">0.928</td><td class="mono">0.926</td><td>约 1 成走大模型</td></tr>
+            <tr class="hl"><td class="mono">0.80</td><td class="mono">83.6%</td><td class="mono">0.947</td><td class="mono">0.946</td><td>常用平衡点</td></tr>
+            <tr><td class="mono">0.90</td><td class="mono">72.9%</td><td class="mono">0.974</td><td class="mono">0.973</td><td>近 3 成兜底，准确率很高</td></tr>
+            <tr><td class="mono">0.95</td><td class="mono">56.7%</td><td class="mono">0.993</td><td class="mono">0.991</td><td>日志判定的"最佳 F1"，但覆盖偏低</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="note data">
+        <div class="nh">怎么用这张表答题</div>
+        <p>不要只背"0.95 最佳"——覆盖率才 56.7% 意味着近一半请求都得走慢速大模型，工程上不划算。真正的取舍点是 <strong>0.80 附近</strong>：约 <span class="tag-good">83.6%</span> 的请求走 BERT 快速通道（~30ms、F1 0.946），剩下 16% 低置信样本回退大模型换准确率。这才是平衡延迟与质量的落点。</p>
+      </div>
+    </section>
+
+    <!-- 10 DEPLOY -->
+    <section id="deploy" class="module">
+      <h2><span class="sn">10</span>部署上线</h2>
+      <p class="sec-lead">收尾：怎么把训练好的权重变成线上服务，以及和大模型的分工。</p>
+      <ul>
+        <li><strong>服务化</strong>：FastAPI 包成 HTTP 服务，加载 <code>best_model/</code> 下的 <code>pytorch_model.bin + config.json + label_mapping.json</code>，输入对话文本、返回意图类别与置信度。</li>
+        <li><strong>推理优化</strong>：已实现 ONNX 导出，ONNX Runtime 比原生 PyTorch 快 2–3 倍，支持 CPU 部署、不强依赖 GPU。</li>
+        <li><strong>系统分工</strong>：BERT 只替代"意图路由"这一环（前台分诊），行程规划/日常对话仍走大模型、知识问答走 RAG。它只需"分类"不需"思考"，所以用轻量模型最划算。</li>
+      </ul>
+    </section>
+
+    <!-- ===================== PART 2 ===================== -->
+    <div class="part-rule"><span class="pr-tag">Part Ⅱ · 面试高频问答</span><span class="pr-line"></span></div>
+
+    <section id="qa-select" class="module">
+      <h2><span class="sn">A</span>技术选型</h2>
+      <p class="sec-lead">出现频率最高，几乎每场都问。核心是讲清"分类任务为什么不该用大模型"。</p>
+
+      <details class="qa" open>
+        <summary><span class="qn">Q1</span>为什么用 BERT 微调替代大模型做意图识别？<span class="qx">+</span></summary>
+        <div class="qbody">
+          <div class="qpoint">考察点 · 技术决策能力</div>
+          <p>最初用大模型做意图路由，延迟 2–5 秒，瓶颈在三处：网络请求开销、自回归逐 token 生成（哪怕只输出一个类名也要走完整生成）、输出还要正则/JSON 解析且偶尔格式不符要重试。</p>
+          <p>而意图识别本质是 5 分类，不需要生成。BERT 一次前向直接输出 5 类概率取 argmax。替换后延迟从秒级降到 <strong>20–50ms，快近 100 倍</strong>，准确率基本持平，且不会再出现"我认为这是一个关于酒店的问题"这种要二次解析的输出。</p>
+          <div class="qfollow"><b>追问预判 ·</b> 准确率有没有降？→ 基本持平，测试 F1 ~0.895（阈值 0.5）；延迟降了多少？→ 2–5s → 20–50ms。</div>
+        </div>
+      </details>
+
+      <details class="qa">
+        <summary><span class="qn">Q2</span>有没有考虑过用千问等小参数 LLM（几 B）替代？<span class="qx">+</span></summary>
+        <div class="qbody">
+          <div class="qpoint">考察点 · 选型视野</div>
+          <p>考虑过，但 BERT 更合适：① 推理方式不同——千问 7B 仍是生成式、逐 token 自回归，比一次前向慢一个数量级；② 参数差距——7B vs RoBERTa 0.33B，部署资源差约 20 倍；③ 任务匹配——5 分类不需要 LLM 的理解+生成，编码器产出的 [CLS] 向量加一个线性层就是分类器。</p>
+          <p>如果未来意图体系膨胀到几十类、还要解释原因，会重新考虑小 LLM；当前 5 分类 BERT 性价比最优。</p>
+        </div>
+      </details>
+
+      <details class="qa">
+        <summary><span class="qn">Q3</span>一句话总结为何效果接近但延迟降很多？<span class="qx">+</span></summary>
+        <div class="qbody">
+          <p class="qref">BERT 是编码器，一次前向直接输出分类概率；大模型是自回归生成模型，需逐 token 解码，且参数量大两个数量级。关键词：<strong>一次前向 vs 逐 token 生成</strong>。</p>
+        </div>
+      </details>
+
+      <details class="qa">
+        <summary><span class="qn">Q4</span>替代后完全不用大模型了吗？<span class="qx">+</span></summary>
+        <div class="qbody">
+          <p>不是。BERT 只替代了意图路由一环：意图识别用 BERT（要快），行程规划/日常对话用大模型（要生成），知识检索走 RAG。BERT 相当于"前台分诊"——快速判断用户想干什么再分发。</p>
+        </div>
+      </details>
+    </section>
+
+    <section id="qa-theory" class="module">
+      <h2><span class="sn">B</span>BERT 原理</h2>
+      <p class="sec-lead">基础功，必须流畅。三段式：架构 → 预训练 → 微调。</p>
+
+      <details class="qa">
+        <summary><span class="qn">Q5</span>介绍一下 BERT 的原理<span class="qx">+</span></summary>
+        <div class="qbody">
+          <p><strong>架构</strong>：Transformer Encoder，多层自注意力堆叠；Base 12 层、Large 24 层。本项目 RoBERTa-Large：24 层 / 1024 维 / 16 头 / 3.26 亿参数。</p>
+          <p><strong>预训练</strong>：MLM 随机遮 15% token 让模型预测，强迫双向理解上下文（区别于 GPT 只看左边）；NSP 判断两句是否连续（RoBERTa 去掉 NSP 效果更好）。</p>
+          <p><strong>微调</strong>：预训练已具备语言通识，加一个任务分类头、用少量标注微调，只需教模型"这个具体分类怎么做"。</p>
+          <div class="qfollow"><b>追问预判 ·</b> MLM 细节？→ 选 15%，其中 80% 换 [MASK]、10% 随机替换、10% 不变。为什么双向？→ BERT 用 Encoder 无 causal mask，GPT 用 Decoder 只看左侧。</div>
+        </div>
+      </details>
+
+      <details class="qa">
+        <summary><span class="qn">Q6</span>BERT 怎么做文本分类？<span class="qx">+</span></summary>
+        <div class="qbody">
+          <p>四步：① 文本 tokenize，开头加 [CLS]、句间加 [SEP]；② 整序列送入 BERT，每个 token 得到上下文向量；③ 取 [CLS] 向量（聚合全序列语义，1024 维）；④ 分类头 Dropout → Linear(1024→5) → Softmax。训练用 CrossEntropyLoss，推理取最大概率类。</p>
+          <div class="code">pooled = outputs.last_hidden_state[:, <span class="nm">0</span>, :]  <span class="cm"># 取 [CLS]</span><br>logits = self.<span class="fn">classifier</span>(self.<span class="fn">dropout</span>(pooled))  <span class="cm"># Linear(1024→5)</span></div>
+        </div>
+      </details>
+
+      <details class="qa">
+        <summary><span class="qn">Q7</span>用的是 BERT 还是 RoBERTa？区别？<span class="qx">+</span></summary>
+        <div class="qbody">
+          <p>用 <strong>RoBERTa-Large</strong>（哈工大中文版 chinese-roberta-wwm-ext-large）。RoBERTa 是在 BERT 上的改进：去掉 NSP 只用 MLM、训练数据 16GB→160GB、训练更久、动态遮盖（每 epoch 重选）。一句话：<strong>训练得更猛的 BERT</strong>，架构相同、中文 NLU benchmark 更好。</p>
+        </div>
+      </details>
+    </section>
+
+    <section id="qa-finetune" class="module">
+      <h2><span class="sn">C</span>微调全流程</h2>
+      <p class="sec-lead">端到端工程能力。被要求"讲整体方案"时，按数据→预处理→初始化→训练→评估五段说。</p>
+
+      <details class="qa">
+        <summary><span class="qn">Q8</span>意图识别的模型微调整体方案<span class="qx">+</span></summary>
+        <div class="qbody">
+          <p><strong>① 数据</strong>：线上对话日志采样，人工标 5 类，train/val/test ≈ 15998 / 1998 / 2004，各类均衡。</p>
+          <p><strong>② 预处理</strong>：多轮对话拆"历史"+"最新消息"，历史作 Sentence A、最新作 Sentence B，RoBERTa tokenizer 编码、max_length=512。</p>
+          <p><strong>③ 初始化</strong>：加载 RoBERTa-Large 权重，加分类头 Dropout(0.1)→Linear(1024→5)，头随机初始化。</p>
+          <p><strong>④ 训练</strong>：差分 lr（主干 2e-5 / 头 1e-4）、AdamW + cosine + 10% warmup、bf16、FGM(ε=1.0)、每 100 步验证、监控 val F1 早停。</p>
+          <p><strong>⑤ 评估部署</strong>：测试 F1 ~0.895，导出（含 ONNX）本地部署。</p>
+        </div>
+      </details>
+
+      <details class="qa">
+        <summary><span class="qn">Q9</span>基础模型怎么选的？<span class="qx">+</span></summary>
+        <div class="qbody">
+          <p>三点：中文效果好（hfl 中文 RoBERTa benchmark 靠前）；Large vs Base——Large 比 Base 在 5 分类 F1 高约 3 个点而延迟只多十几毫秒；社区成熟，HuggingFace 现成权重、transformers 直接加载，工程成本低。</p>
+        </div>
+      </details>
+
+      <details class="qa">
+        <summary><span class="qn">Q10</span>多轮对话数据怎么处理？<span class="qx">+</span></summary>
+        <div class="qbody">
+          <p>过滤空消息 → 最后一条作 text_pair、之前用 [SEP] 拼成 text → <code>tokenizer(text, text_pair)</code>。好处：Segment Embedding 区分历史与当前意图、注意力可跨历史与当前关联、最后一条单独作 Segment B 突出重要性。单条消息样本退化为单句分类。</p>
+          <div class="qfollow"><b>追问预判 ·</b> 超长会截断吗？→ 会，从最早历史截，对意图判断影响小，512 已覆盖绝大多数样本。[SEP] 是文本还是特殊 token？→ 代码里拼的字符串 " [SEP] " 是普通字符，真正分隔靠 tokenizer 自动加的特殊 [SEP] 和 segment embedding。</div>
+        </div>
+      </details>
+
+      <details class="qa">
+        <summary><span class="qn">Q11</span>训练中用了哪些关键技巧？<span class="qx">+</span></summary>
+        <div class="qbody">
+          <p><strong>① 差分学习率</strong>（最重要）：主干 2e-5 / 头 1e-4，避免大 lr 破坏预训练、小 lr 让头学太慢。<strong>② cosine + warmup</strong>：前 10% 线性预热再余弦衰减，防初期发散。<strong>③ 梯度裁剪</strong> max_grad_norm=1.0，防爆炸。<strong>④ 早停</strong>：盯 val F1，连续不提升即停（1.6 万样本 + 3.26 亿参数过拟合风险高）。<strong>⑤ FGM 对抗</strong>：word embedding 加扰动提鲁棒。外加 bf16 混合精度提速约 40%、显存减半。</p>
+        </div>
+      </details>
+
+      <details class="qa">
+        <summary><span class="qn">Q12</span>训练中怎么判断模型过拟合了？<span class="qx">+</span></summary>
+        <div class="qbody">
+          <div class="qpoint">考察点 · 训练监控与诊断能力</div>
+          <p>核心信号是<strong>训练集和验证集的表现开始背离</strong>——train loss 还在降、val loss 却掉头回升，或 train F1 持续涨而 val F1 不动甚至下滑，这个"剪刀差"就是过拟合的典型特征。我主要看三处：</p>
+          <ul>
+            <li><strong>train/val loss 曲线（TensorBoard）</strong>：训练时每步记 loss 和 lr，验证集每 100 步记一次。两条 loss 曲线的间距（generalization gap）越拉越大，就是过拟合在发生。</li>
+            <li><strong>val F1 是否停滞</strong>：早停监控的就是它。连续多次验证 F1 不再提升超过 <code>min_delta=0.001</code>，说明模型已经在记训练集而非学规律，再练只会更糟。</li>
+            <li><strong>train 与 test 的指标差</strong>：训练集准确率明显高于测试集（比如 train 接近 1.0、test 只有 ~0.89），差距过大也是信号。</li>
+          </ul>
+          <p>这个项目尤其要盯——<strong>1.6 万训练样本配 3.26 亿参数</strong>，参数量远大于数据量，过拟合风险天然偏高。所以我用了多重防线：早停（最直接）、weight_decay 0.01（L2 正则压制大权重）、dropout 0.1、FGM 对抗（让模型别死记某条样本的 embedding）。</p>
+          <div class="qfollow"><b>追问预判 ·</b> 怎么解决过拟合？→ 早停 + 正则（weight_decay/dropout）+ 扩数据（最治本，1.6 万还是偏少）+ 数据增强（FGM 对抗）。为什么 val 比 train 还差不一定是过拟合？→ 也可能是 train/val 分布不一致或 val 含更多 hard case，要先排查数据再下结论。</div>
+        </div>
+      </details>
+    </section>
+
+    <section id="qa-effect" class="module">
+      <h2><span class="sn">D</span>效果评估</h2>
+      <p class="sec-lead">连续追问准确率、误分类、优化方向。重点是有量化、有错例、有迭代思路。</p>
+
+      <details class="qa">
+        <summary><span class="qn">Q13</span>分类准确性怎么样？<span class="qx">+</span></summary>
+        <div class="qbody">
+          <p>测试集（2004 条）阈值 0.5 下 <strong>F1 ≈ 0.895、Accuracy ≈ 0.897</strong>，错误率 11.6%。数据均衡所以 weighted F1 与 accuracy 接近。和原大模型方案（~0.90）基本持平，但延迟从秒级降到毫秒级。</p>
+          <div class="qfollow"><b>追问预判 ·</b> 为什么不更高？→ combined 边界模糊是主因；扩 hard case 数据是最直接路径。</div>
+        </div>
+      </details>
+
+      <details class="qa">
+        <summary><span class="qn">Q14</span>11.6% 的误分类主要是什么 case？<span class="qx">+</span></summary>
+        <div class="qbody">
+          <p>三类（见 §08 真实错例）：<strong>① combined↔单类互混</strong>（占比最大，如"一家4口自驾去云南"真 combined 被判 route）；<strong>② 短文本脱离上下文</strong>（"两个人""需要""5天的"无法独立判断）；<strong>③ 标注噪声/闲聊</strong>（"亚洲四小龙有哪些"被判 route）。前者源于多意图边界，后两者源于上下文缺失和标注一致性。</p>
+        </div>
+      </details>
+
+      <details class="qa">
+        <summary><span class="qn">Q15</span>后续怎么迭代优化？<span class="qx">+</span></summary>
+        <div class="qbody">
+          <p><strong>① 扩数据</strong>（最有效）：持续从线上日志采样，重点补 combined hard case。<strong>② 置信度兜底</strong>：低于阈值回退大模型——已有完整阈值表，0.80 时覆盖 83.6%、F1 0.946 是平衡点。<strong>③ 错误样本重标注</strong>：回收 val/test 错例，区分标注错还是模型错，纠正后重训。</p>
+        </div>
+      </details>
+
+      <details class="qa">
+        <summary><span class="qn">Q16</span>微调前后效果对比？<span class="qx">+</span></summary>
+        <div class="qbody">
+          <div class="tbl-wrap"><table>
+            <thead><tr><th>指标</th><th>大模型</th><th>BERT 微调</th></tr></thead>
+            <tbody>
+              <tr><td>意图 F1</td><td>~0.90</td><td>~0.895</td></tr>
+              <tr><td>端到端延迟</td><td>2–5 s</td><td class="tag-good">20–50 ms</td></tr>
+              <tr><td>单次成本</td><td>API 调用费</td><td class="tag-good">近零（本地）</td></tr>
+              <tr><td>输出稳定性</td><td>偶尔格式错</td><td class="tag-good">100% 结构化</td></tr>
+              <tr><td>部署</td><td>依赖外部 API</td><td>单卡本地</td></tr>
+            </tbody>
+          </table></div>
+          <p>F1 微降 1 个点，延迟降 100 倍、成本趋零、稳定性大增——trade-off 非常值。</p>
+        </div>
+      </details>
+    </section>
+
+    <section id="qa-data" class="module">
+      <h2><span class="sn">E</span>数据质量</h2>
+      <p class="sec-lead">考察是否意识到标注质量对效果的根本影响。结合 combined 边界来答最真实。</p>
+
+      <details class="qa">
+        <summary><span class="qn">Q17</span>人工标注的主观偏见问题<span class="qx">+</span></summary>
+        <div class="qbody">
+          <p>遇到过，主要是 <strong>combined 边界模糊</strong>："帮我推荐去大理的行程，包括机票和酒店"——一人标 combined、一人标 route，因为"去大理的行程"本身已隐含交通+住宿。解决：① 制定标注规范（如"只提一个核心需求即使隐含子需求也按核心分类"）；② 交叉标注 + 第三人仲裁；③ 定期校准，一致率低于 90% 就重新对齐。</p>
+        </div>
+      </details>
+
+      <details class="qa">
+        <summary><span class="qn">Q18</span>如何保证标注一致性？<span class="qx">+</span></summary>
+        <div class="qbody">
+          <p>① 标注规范文档（每类给正例/反例/边界 case）；② 用 Cohen's Kappa 衡量标注员一致性，低于 0.85 需对齐；③ 困难样本库，把不一致样本沉淀为培训与对齐材料。</p>
+        </div>
+      </details>
+    </section>
+
+    <section id="qa-deploy" class="module">
+      <h2><span class="sn">F</span>部署工程</h2>
+      <p class="sec-lead">怎么上线、低置信怎么兜底，结合真实阈值表回答更有说服力。</p>
+
+      <details class="qa">
+        <summary><span class="qn">Q19</span>推理延迟多少？怎么部署？<span class="qx">+</span></summary>
+        <div class="qbody">
+          <p>单条 GPU 推理 20–50ms。FastAPI 包成 HTTP 服务，加载 <code>pytorch_model.bin + config.json + label_mapping.json</code>，返回意图与置信度。已实现 ONNX 导出，ONNX Runtime 比原生快 2–3 倍、支持 CPU 部署。</p>
+        </div>
+      </details>
+
+      <details class="qa">
+        <summary><span class="qn">Q20</span>线上如何处理低置信度预测？<span class="qx">+</span></summary>
+        <div class="qbody">
+          <p>softmax 概率作置信度，设阈值（~0.80）：高于走 BERT（~30ms），低于回退大模型（~3s 但更准）。实测阈值 0.80 时覆盖 <strong>83.6%</strong>、F1 0.946——约 84% 请求走快速通道，16% 困难 case 兜底，平衡延迟与准确率。</p>
+        </div>
+      </details>
+    </section>
+
+    <section id="qa-cheat" class="module">
+      <h2><span class="sn">★</span>高频追问速查表</h2>
+      <p class="sec-lead">面试前最后过一遍，每条一句话能脱口而出。</p>
+      <div class="tbl-wrap"><table class="cheat">
+        <thead><tr><th>问题</th><th>一句话回答</th></tr></thead>
+        <tbody>
+          <tr><td>为什么用 BERT</td><td>分类不需生成，一次前向 vs 逐 token，快 ~100 倍</td></tr>
+          <tr><td>为什么不用小 LLM</td><td>7B 比 0.33B 大 20 倍且仍需自回归</td></tr>
+          <tr><td>BERT 原理</td><td>Transformer Encoder + MLM 预训练 + 下游微调</td></tr>
+          <tr><td>怎么分类</td><td>[CLS] → Dropout → Linear(1024→5) → Softmax</td></tr>
+          <tr><td>用什么模型</td><td>RoBERTa-Large 中文版，24 层 1024 维 3.26 亿参</td></tr>
+          <tr><td>数据怎么处理</td><td>多轮拆 text(历史+[SEP]) + text_pair(最新)</td></tr>
+          <tr><td>训练技巧</td><td>差分 lr、cosine warmup、梯度裁剪、早停、FGM、bf16</td></tr>
+          <tr><td>怎么判断过拟合</td><td>train/val loss 背离、val F1 停滞、train≫test；防线：早停+正则+扩数据</td></tr>
+          <tr><td>准确率</td><td>测试 F1 ~0.895，与大模型基本持平</td></tr>
+          <tr><td>误分类原因</td><td>combined 边界、短文本无上下文、标注噪声</td></tr>
+          <tr><td>怎么优化</td><td>扩数据、置信度兜底(0.8)、错样重标</td></tr>
+          <tr><td>延迟</td><td>20–50ms，ONNX 可再快 2–3 倍</td></tr>
+          <tr><td>完全替代大模型？</td><td>只替代意图路由，生成仍用大模型</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <footer>
+      数据口径以本次训练日志为准 · train 15998 / val 1998 / test 2004 · params 325,786,117 · 待确认项：early-stopping patience（config.yaml）
+    </footer>
+  </main>
+</div>
+
+<script>
+(function(){
+  // collapsible groups
+  document.querySelectorAll('.nav-group').forEach(function(g){
+    var items = g.querySelector('.group-items');
+    items.style.height = items.scrollHeight + 'px';
+    g.querySelector('.group-btn').addEventListener('click', function(){
+      if(g.classList.contains('collapsed')){
+        g.classList.remove('collapsed');
+        items.style.height = items.scrollHeight + 'px';
+      } else {
+        items.style.height = items.scrollHeight + 'px';
+        requestAnimationFrame(function(){ g.classList.add('collapsed'); items.style.height='0px'; });
+      }
+    });
+  });
+
+  // mobile drawer
+  var sidebar=document.getElementById('sidebar'), scrim=document.getElementById('scrim'), burger=document.getElementById('burger');
+  function openSB(){sidebar.classList.add('open');scrim.classList.add('show');}
+  function closeSB(){sidebar.classList.remove('open');scrim.classList.remove('show');}
+  burger.addEventListener('click',openSB);
+  scrim.addEventListener('click',closeSB);
+
+  // scroll spy
+  var links=[].slice.call(document.querySelectorAll('.nav-link'));
+  var map={}; links.forEach(function(l){map[l.getAttribute('href').slice(1)]=l;});
+  var sections=links.map(function(l){return document.getElementById(l.getAttribute('href').slice(1));}).filter(Boolean);
+  var spy=new IntersectionObserver(function(entries){
+    entries.forEach(function(e){
+      if(e.isIntersecting){
+        links.forEach(function(l){l.classList.remove('active');});
+        var a=map[e.target.id]; if(a){a.classList.add('active');
+          // ensure visible in nav
+          var grp=a.closest('.nav-group'); if(grp&&grp.classList.contains('collapsed')){grp.querySelector('.group-btn').click();}
+        }
+      }
+    });
+  },{rootMargin:'-12% 0px -78% 0px',threshold:0});
+  sections.forEach(function(s){spy.observe(s);});
+
+  // close drawer on nav click (mobile)
+  links.forEach(function(l){l.addEventListener('click',function(){ if(window.innerWidth<=920) closeSB(); });});
+})();
+</script>
+<script>
+(function(){
+  var modules=[].slice.call(document.querySelectorAll('section.module'));
+  function head(m){return m.querySelector(':scope > h2');}
+  var btn=document.getElementById('toggleAll');
+  function syncBtn(){
+    if(!btn)return;
+    var anyOpen=modules.some(function(m){return !m.classList.contains('collapsed');});
+    btn.setAttribute('data-state',anyOpen?'open':'closed');
+    btn.textContent=anyOpen?'全部折叠':'全部展开';
+  }
+  modules.forEach(function(m){
+    var h=head(m); if(!h)return;
+    h.setAttribute('tabindex','0'); h.setAttribute('role','button'); h.setAttribute('aria-expanded','true');
+    function toggle(){ m.classList.toggle('collapsed');
+      h.setAttribute('aria-expanded', m.classList.contains('collapsed')?'false':'true'); syncBtn(); }
+    h.addEventListener('click',toggle);
+    h.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle();} });
+  });
+  if(btn){ btn.addEventListener('click',function(){
+    var anyOpen=modules.some(function(m){return !m.classList.contains('collapsed');});
+    modules.forEach(function(m){ m.classList.toggle('collapsed',anyOpen);
+      var h=head(m); if(h)h.setAttribute('aria-expanded',anyOpen?'false':'true'); });
+    syncBtn();
+  });}
+  document.querySelectorAll('.nav-link').forEach(function(l){
+    l.addEventListener('click',function(){
+      var sec=document.getElementById(l.getAttribute('href').slice(1));
+      if(sec&&sec.classList.contains('module')&&sec.classList.contains('collapsed')){
+        sec.classList.remove('collapsed');
+        var h=head(sec); if(h)h.setAttribute('aria-expanded','true'); syncBtn();
+      }
+    });
+  });
+})();
+</script>
+<script>
+(function(){
+  var sb=document.getElementById('sidebar');
+  var btnC=document.getElementById('sbCollapse');
+  var btnO=document.getElementById('sbOpen');
+  if(!sb||!btnC||!btnO)return;
+  function collapse(){sb.classList.add('collapsed');btnO.classList.add('show');btnC.setAttribute('aria-expanded','false');}
+  function expand(){sb.classList.remove('collapsed');btnO.classList.remove('show');btnC.setAttribute('aria-expanded','true');}
+  btnC.addEventListener('click',collapse);
+  btnO.addEventListener('click',expand);
+  btnC.setAttribute('aria-expanded','true');
+})();
+</script>
+</body>
+</html>

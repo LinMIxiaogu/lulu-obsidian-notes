@@ -14,157 +14,16 @@ Agent（智能体）是基于大语言模型（LLM）的自主系统，能够感
 
 ## 高频面试题
 
-### Q1: LLM 和 Agent 到底有什么本质区别？
-**考察点：** 概念理解、系统设计思维
-**难度：** 基础
-**答案要点：**
-- **LLM 是"大脑"，Agent 是"完整的人"**：LLM 提供语言理解和生成能力，但不能独立执行操作；Agent 以 LLM 为核心，增加了规划、记忆、工具使用和自主性层
-- **被动 vs 主动**：LLM 是被动系统，需要用户提示才生成响应；Agent 可以自主运行，设定目标后能在无人干预下做出决策
-- **单轮 vs 多轮循环**：LLM 处理单次输入输出；Agent 有反馈循环，能检查结果、自我纠正、迭代执行直到目标完成
-- **文本生成 vs 任务执行**：LLM 生成信息，Agent 完成工作——更新记录、发送消息、调用 API、触发流程
-- **无状态 vs 有状态**：LLM 本身无记忆（靠上下文窗口），Agent 有短期记忆（当前对话）和长期记忆（向量数据库/知识图谱）
-
-**深入追问：**
-- 什么场景用 LLM 就够了，什么场景必须用 Agent？（输出只是文本选 LLM，需要多步骤协调和系统变更选 Agent）
-- Agent 的 LLM 可以替换吗？如何做到框架与模型解耦？
-
-> 相关来源：
-> - [面试官问：LLM和Agent到底有什么本质区别](https://www.xiaohongshu.com/explore/69465bdb000000001f00a05f) - 大模型-瓦力 | 141赞
-> - [关于什么是Agent、如何构建Agent，一文尽览](https://www.xiaohongshu.com/explore/676d5639000000000902eb7b) - AI Dance | 2260赞
-
----
-
-### Q2: Agent 的核心组件有哪些？请详细说明每个模块的作用
-**考察点：** 架构设计、模块化思维
-**难度：** 基础
-**答案要点：**
-- **感知模块（Perception）**：从环境获取和解释数据，包括 NLP 处理用户输入、API 读取外部数据、计算机视觉处理图像等
-- **认知/推理模块（Reasoning Engine）**：Agent 的"大脑"，通常由 LLM 担任，负责解释信息、设定目标、生成计划，将复杂任务拆解为可管理的子任务
-- **规划模块（Planning）**：构建达成目标的行动序列，向前看多步以预测后果和依赖关系。包括任务分解、优先级排序、依赖管理
-- **记忆模块（Memory）**：维持跨交互的上下文。短期记忆追踪当前任务上下文，长期记忆作为知识库（向量存储、知识图谱）
-- **工具模块（Tools）**：Agent 可调用的外部能力集合，如搜索引擎、数据库、代码执行器、API 等
-- **执行模块（Action/Execution）**：将推理结果转化为实际操作，紧密耦合"想"和"做"
-
-**深入追问：**
-- 这些模块之间如何通信？数据流是怎样的？
-- 如果要增加一个"自我反思"模块，应该放在架构的哪个位置？
-
-> 相关来源：
-> - [面试官：搭建AI AGENT需要哪几个模块？](https://www.xiaohongshu.com/explore/68522038000000002202b665) - 24小时搬砖的黎同学 | 951赞
-> - [关于什么是Agent、如何构建Agent，一文尽览](https://www.xiaohongshu.com/explore/676d5639000000000902eb7b) - AI Dance | 2260赞
-
----
-
-### Q3: 什么是 ReAct 模式？请详细解释其工作原理
-**考察点：** Agent 推理框架、核心范式理解
-**难度：** 基础
-**答案要点：**
-- **定义**：ReAct（Reasoning + Acting）由 Yao 等人 2023 年提出，将链式思维（CoT）推理与外部工具使用结合
-- **核心循环**：Thought（思考）→ Action（行动）→ Observation（观察），不断迭代
-  - **Thought**：模型分析当前状态，决定下一步该做什么（推理）
-  - **Action**：执行具体操作，如调用 API、搜索、计算（行动）
-  - **Observation**：获取行动结果，作为下一次思考的输入（反馈）
-- **终止条件**：每次循环后 Agent 判断是否已获得足够信息来回答问题，如果是则输出最终答案，否则继续循环
-- **优势**：
-  - 相比纯 CoT，能与外部工具交互获取真实信息，减少幻觉
-  - 思考过程可见，提高可解释性和可信度
-  - 在语言和决策任务上优于多个 SOTA 基线
-- **实现方式**：通过 Prompt Engineering 将 Thought/Action/Observation 格式注入提示词，引导 LLM 按此模式输出
-
-**深入追问：**
-- ReAct 的 Prompt 模板是怎样的？如何设计 few-shot 示例？
-- ReAct 有什么局限性？（容易陷入循环、对简单任务效率低、依赖 LLM 的推理质量）
-
-> 相关来源：
-> - [除了ReAct范式，Agent还有什么新架构？](https://www.xiaohongshu.com/explore/69670ffa000000000d009de2) - 丁师兄大模型 | 318赞
-> - [2026大模型Agent面试全攻略（上）](https://www.xiaohongshu.com/explore/69ad4bb9000000000d00a454) - AI实战领航员 | 478赞
-
----
-
-### Q4: Plan-and-Execute 模式与 ReAct 有什么区别？各自适用什么场景？
-
-<img src="svg/04_q4_plan_execute.svg" alt="Plan-and-Execute 架构" width="100%"/>
-
-**考察点：** 架构对比、场景选型
-**难度：** 进阶
-**答案要点：**
-- **核心区别**：
-  - ReAct 是"边想边做"，一次只处理一步，每步都要 LLM 推理
-  - Plan-and-Execute 是"先想后做"，先生成完整计划，再逐步执行
-- **Plan-and-Execute 三大组件**：
-  - **Planner（规划器）**：将业务目标翻译为结构化的分步计划，选择工具、设置优先级
-  - **Executor（执行器）**：逐步执行计划，调用 API、更新系统、验证结果
-  - **Replanner（重规划器）**：根据实际执行结果和反馈调整计划
-- **Plan-and-Execute 优势**：
-  - 整体方法更可预测（计划预先生成）
-  - LLM 调用次数更少（主要推理在规划阶段）
-  - 多步工作流完成更快，计算成本更低
-- **场景选型**：
-  - ReAct：探索性任务、信息不确定需要动态调整、简单的问答+工具调用
-  - Plan-and-Execute：有明确步骤的复杂任务、多步工作流、需要全局规划的场景
-
-**深入追问：**
-- Plan-and-Execute 中如果某一步执行失败，Replanner 如何处理？
-- 能否将两种模式混合使用？（可以，Plan 阶段用 Plan-and-Execute，每步执行时用 ReAct）
-
-> 相关来源：
-> - [除了ReAct范式，Agent还有什么新架构？](https://www.xiaohongshu.com/explore/69670ffa000000000d009de2) - 丁师兄大模型 | 318赞
-> - [2026大模型Agent面试全攻略（上）](https://www.xiaohongshu.com/explore/69ad4bb9000000000d00a454) - AI实战领航员 | 478赞
-
----
-
-### Q5: 除了 ReAct 和 Plan-and-Execute，还有哪些 Agent 架构/设计模式？
-**考察点：** 知识广度、技术前沿
-**难度：** 进阶
-**答案要点：**
-- **Reflexion（自我反思）**：Agent 执行后进行自我评估和反思，从失败中学习改进策略。包含 Actor、Evaluator、Self-Reflection 三个角色
-- **Tree of Thoughts（思维树）**：将推理过程组织为树状结构，探索多条推理路径，支持回溯和剪枝
-- **LATS（Language Agent Tree Search）**：结合蒙特卡洛树搜索（MCTS）与 LLM，在推理空间中进行高效搜索
-- **Self-Ask**：Agent 自问自答，将复杂问题分解为子问题，逐个解决后汇总
-- **Function Calling 模式**：直接利用 LLM 的 Function Calling 能力（如 OpenAI 的工具调用），LLM 输出结构化的函数调用请求
-- **Router 模式**：根据输入类型路由到不同的专家 Agent 或处理链
-- **Supervisor 模式**：一个"主管" Agent 协调管理多个子 Agent
-
-**深入追问：**
-- Reflexion 和 ReAct 可以结合吗？怎么结合？
-- 在实际项目中如何选择合适的架构模式？
-
-> 相关来源：
-> - [除了ReAct范式，Agent还有什么新架构？](https://www.xiaohongshu.com/explore/69670ffa000000000d009de2) - 丁师兄大模型 | 318赞
-> - [2026大模型Agent面试全攻略（上）](https://www.xiaohongshu.com/explore/69ad4bb9000000000d00a454) - AI实战领航员 | 478赞
-> - [2026大模型Agent面试全攻略（下）](https://www.xiaohongshu.com/explore/69b4f22b000000002300777d) - AI实战领航员 | 162赞
-
----
-
 ### Q6: Function Calling / Tool Calling 的实现原理是什么？
 
-<img src="svg/04_q6_function_calling.svg" alt="Function Calling 完整生命周期" width="100%"/>
+正文：[[Agent面试复习/02-工具调用与MCP#★★★ 1. Tool Calling 的完整链路是什么？|Tool Calling 的完整链路是什么？]]；[[Agent面试复习/02-工具调用与MCP#★★★ 3. 参数和权限校验具体检查什么？|参数和权限校验具体检查什么？]]。
 
-**考察点：** 工具调用机制、工程实现
-**难度：** 进阶
-**答案要点：**
-- **基本流程**：
-  1. **工具定义**：将可用工具以 JSON Schema 格式描述（函数名、参数、描述），注册到 LLM
-  2. **用户提问**：用户发送请求，连同工具定义一起发给 LLM
-  3. **LLM 推理**：模型判断是否需要调用工具，如果需要则输出结构化的工具调用请求（函数名 + 参数 JSON）
-  4. **工具执行**：应用层解析 LLM 输出，调用对应函数/API，获取结果
-  5. **结果返回**：将工具执行结果作为新的消息发回 LLM
-  6. **最终响应**：LLM 基于工具结果生成自然语言回答
-  - 步骤 3-6 通常在循环中执行（可能需要多次工具调用）
-- **OpenAI 实现**：通过 `tools` 参数传入工具定义，模型返回 `tool_calls` 字段，包含函数名和参数
-- **关键设计要点**：
-  - 工具描述的质量直接影响调用准确率（清晰的函数名、详细的参数说明）
-  - 需要做参数校验和错误处理
-  - 支持并行工具调用（parallel function calling）
-  - 需要防止工具注入攻击
 
-**深入追问：**
-- 如何保证 LLM 生成的参数格式正确？（JSON Mode、结构化输出、Pydantic 校验）
-- 如何让 Agent 稳定输出结构化结果？（System Prompt 约束 + Few-shot 示例 + 输出格式校验 + 重试机制）
-
-> 相关来源：
-> - [Agent开发如何让大模型稳定输出结构化结果](https://www.xiaohongshu.com/explore/69b259a40000000022022450) - AI研学社 | 577赞
-> - [面试官最爱问的大模型×Agent面试题清单](https://www.xiaohongshu.com/explore/691ebfc6000000001d03eb87) - 极客时间 | 522赞
+> [!example]- 原有代码／图示参考
+> 保留实现素材；代码未在本轮运行，API、示例参数和图中旧结论需按正文与实际版本核对。
+>
+> <img src="svg/04_q6_function_calling.svg" alt="Function Calling 完整生命周期" width="100%"/>
+>
 
 ---
 
@@ -206,91 +65,15 @@ Agent（智能体）是基于大语言模型（LLM）的自主系统，能够感
 
 ### Q8: 如何设计 Agent 的记忆机制？
 
-<img src="svg/04_q8_memory_hierarchy.svg" alt="Agent 记忆分层架构" width="100%"/>
+正文：[[Agent面试复习/04-长期记忆#★★★ 1. 长期记忆与 Context、短期记忆、RAG、微调有什么区别？|长期记忆与 Context、短期记忆、RAG、微调有什么区别？]]；[[Agent面试复习/04-长期记忆#★★★ 3. 写入链路如何防重复和污染？|写入链路如何防重复和污染？]]。
 
-**考察点：** 记忆架构、知识管理
-**难度：** 进阶
-**答案要点：**
-- **记忆分层架构**：
-  - **工作记忆（Working Memory）**：当前任务的上下文窗口，即 LLM 的 context window 中的内容
-  - **短期记忆（Short-term Memory）**：当前会话的对话历史，任务结束后可清除
-  - **长期记忆（Long-term Memory）**：跨会话持久化的知识，存储在向量数据库/知识图谱中
-  - **情景记忆（Episodic Memory）**：过去任务的经验和教训，用于 few-shot 或经验检索
-- **实现技术**：
-  - 短期记忆：消息列表 + 滑动窗口/摘要压缩
-  - 长期记忆：Embedding + 向量数据库（FAISS/Chroma/Milvus）进行相似度检索
-  - 知识图谱：结构化的实体关系存储，支持精确查询
-- **记忆管理策略**：
-  - 上下文窗口超长时：摘要压缩、重要信息提取、滑动窗口
-  - 记忆检索：根据当前任务语义检索相关历史记忆
-  - 记忆更新：新经验写入，旧经验衰减或合并
-- **OpenClaw 四层记忆参考**：感知层 → 工作记忆层 → 长期记忆层 → 元认知层
+研究扩展：[[LLM学习/05_记忆与上下文管理#Q8: 解释 OpenClaw 的四层记忆架构|原四层记忆材料]]。
 
-**深入追问：**
-- 当上下文窗口不够时，如何压缩记忆又不丢失关键信息？
-- 如何评估记忆检索的准确性？
-
-> 相关来源：
-> - [面试官问：如何设计Agent记忆机制？](https://www.xiaohongshu.com/explore/69a55587000000001b015dcd) - AI大模型开发 | 2428赞
-> - [面试官：Agent如何突破上下文窗口上限？](https://www.xiaohongshu.com/explore/69a94265000000001b017833) - AI大模型开发 | 1190赞
-> - [拆解OpenClaw四层记忆！Agent八股降维打击](https://www.xiaohongshu.com/explore/69b9686f000000001a0288e4) - 不转到大模型不改名 | 693赞
-
----
-
-### Q9: 多 Agent 系统有哪些协作模式？
-
-<img src="svg/04_q9_multi_agent.svg" alt="多 Agent 协作模式" width="100%"/>
-
-**考察点：** 多 Agent 架构、协调机制
-**难度：** 进阶
-**答案要点：**
-- **主要协作模式**：
-  - **Supervisor（主管模式）**：一个中心 Agent 分配任务、协调子 Agent、汇总结果。优点是控制集中、易于管理；缺点是中心 Agent 成为瓶颈
-  - **Handoff（交接模式）**：Agent 之间直接传递控制权，当前 Agent 判断需要其他专业能力时交给下一个 Agent。如 OpenAI Swarm 框架
-  - **Router（路由模式）**：根据输入类型将请求路由到最合适的专家 Agent
-  - **Swarm（群体模式）**：去中心化的多 Agent 协作，Agent 之间点对点通信
-  - **Debate（辩论模式）**：多个 Agent 对同一问题发表不同观点，通过辩论达成共识
-  - **Pipeline（流水线模式）**：Agent 按固定顺序串联执行，上一个的输出是下一个的输入
-- **多 Agent 系统五大核心要素**：环境、画像（角色定义）、通信、协作、演进
-- **通信机制**：共享消息总线、直接消息传递、黑板系统（Blackboard）、发布-订阅模式
-- **典型应用**：软件开发（PM Agent + 开发 Agent + 测试 Agent）、科研辩论、客服系统路由
-
-**深入追问：**
-- 多 Agent 之间如何避免死锁和冲突？
-- Supervisor 模式中，主管 Agent 本身的推理能力不够怎么办？
-- 如何评估多 Agent 系统的整体效果？
-
-> 相关来源：
-> - [大模型春招模拟面试多Agent之间是怎么协作](https://www.xiaohongshu.com/explore/69b7c7a60000000020038c80) - 跟着扶安学AI | 243赞
-> - [2026大模型Agent面试全攻略（上）](https://www.xiaohongshu.com/explore/69ad4bb9000000000d00a454) - AI实战领航员 | 478赞
-
----
-
-### Q10: Agent 与 Workflow 有什么区别？如何选择？
-**考察点：** 概念辨析、架构选型
-**难度：** 进阶
-**答案要点：**
-- **Workflow（工作流）**：
-  - 预定义的固定流程，步骤和分支在编码时确定
-  - 确定性强，可预测，易于调试
-  - 适合流程明确、规则清晰的场景
-  - LangChain 中的 Chain 就是典型的 Workflow
-- **Agent（智能体）**：
-  - 由 LLM 动态决定执行路径和工具选择
-  - 灵活性强，能处理未预见的情况
-  - 不确定性高，调试困难，成本更高
-  - 适合开放性任务、需要动态决策的场景
-- **Anthropic 的建议**：能用 Workflow 解决的就不要用 Agent，Agent 的不确定性会增加系统复杂度
-- **混合方案**：在 Workflow 的某些节点嵌入 Agent 能力，既保证整体流程可控，又在需要灵活性的节点保留动态决策能力
-- **LangGraph 的做法**：将 Agent 工作流建模为图结构，节点可以是确定性的（Workflow）也可以是 LLM 驱动的（Agent），边支持条件路由
-
-**深入追问：**
-- 如何将一个 Agent 系统逐步"硬化"为 Workflow？
-- 在生产环境中如何平衡灵活性和可控性？
-
-> 相关来源：
-> - [都写AI Agent，怎么拉开技术差距？](https://www.xiaohongshu.com/explore/699e9c3c000000002602f901) - 小傅哥 | 709赞
-> - [构建Agent就是调用大模型API？](https://www.xiaohongshu.com/explore/6964b8a1000000000b00ba19) - AI研学社 | 446赞
+> [!example]- 原有代码／图示参考
+> 保留实现素材；代码未在本轮运行，API、示例参数和图中旧结论需按正文与实际版本核对。
+>
+> <img src="svg/04_q8_memory_hierarchy.svg" alt="Agent 记忆分层架构" width="100%"/>
+>
 
 ---
 
@@ -301,15 +84,15 @@ Agent（智能体）是基于大语言模型（LLM）的自主系统，能够感
 
 | 框架 | 核心特点 | 适用场景 | 优劣势 |
 |------|---------|---------|--------|
-| **LangChain** | 链式调用，模块化组件丰富 | 简单线性工作流，快速原型 | 生态丰富但复杂，线性流程为主 |
-| **LangGraph** | 有状态图结构，支持循环和分支 | 复杂多步骤 Agent、需要状态管理的场景 | 支持循环和持久化，学习曲线陡 |
+| **LangChain** | 模型／工具集成与 `create_agent` | 配置 Agent 循环与中间件 | [[Agent面试复习/01-架构与规划#★★☆ 12. LangChain 和 LangGraph 如何选择？|特点与选型]] |
+| **LangGraph** | 状态、节点、边与持久化编排 | 自定义业务流程和状态流转 | [[Agent面试复习/01-架构与规划#★★☆ 12. LangChain 和 LangGraph 如何选择？|特点与选型]] |
 | **AutoGen（微软）** | 多 Agent 对话框架，Agent 间自然语言通信 | 多 Agent 协作、代码生成与执行 | 多 Agent 开箱即用，但定制性受限 |
 | **CrewAI** | 角色扮演式多 Agent，强调角色分工 | 团队协作模拟、复杂业务流程 | 上手简单，但灵活性不如 LangGraph |
 | **OpenAI Swarm** | 轻量级多 Agent 框架，Handoff 机制 | Agent 间职责交接场景 | 简洁优雅，但功能较基础 |
 | **Dify/Coze** | 低代码 Agent 平台 | 快速搭建、非技术人员使用 | 易用但定制性有限 |
 
-- **选型原则**：任务线性用 LangChain，状态复杂用 LangGraph，多 Agent 用 AutoGen/CrewAI，快速验证用 Dify/Coze
-- **LangGraph 核心概念**：节点（Node）= 计算单元，边（Edge）= 转换逻辑，State = 共享状态，Checkpointer = 状态持久化
+- **选型依据**：流程表达、状态与恢复、集成、部署和维护成本；LangChain 与 LangGraph 的关系见上方正文。其余框架比较为旧资料，尚未按当前版本复核。
+- **LangGraph 核心概念**：[[Agent面试复习/01-架构与规划#★★☆ 12. LangChain 和 LangGraph 如何选择？|State／Node／Edge／Checkpointer]]。
 
 **深入追问：**
 - LangGraph 的 State 是如何在节点间传递的？
@@ -318,65 +101,6 @@ Agent（智能体）是基于大语言模型（LLM）的自主系统，能够感
 > 相关来源：
 > - [国内几个Agent平台对比](https://www.xiaohongshu.com/explore/69827cc8000000002102a2a2) - Offer面试官 | 239赞
 > - [关于什么是Agent、如何构建Agent，一文尽览](https://www.xiaohongshu.com/explore/676d5639000000000902eb7b) - AI Dance | 2260赞
-
----
-
-### Q12: Agent 的失败处理与重试机制如何设计？
-**考察点：** 系统健壮性、工程实践
-**难度：** 深入
-**答案要点：**
-- **常见失败类型**：
-  - LLM 输出格式错误（JSON 解析失败）
-  - 工具调用失败（API 超时、参数错误）
-  - Agent 陷入循环（反复执行相同操作）
-  - 推理偏离（Agent 偏离原始目标）
-  - Token 超限（上下文窗口溢出）
-- **重试策略**：
-  - **输出格式错误**：将错误信息反馈给 LLM，要求重新生成；使用 JSON Mode 或 Structured Output 强制格式
-  - **工具调用失败**：指数退避重试（Exponential Backoff），设置最大重试次数；失败后换用备选工具
-  - **循环检测**：记录历史动作序列，检测重复模式；设置最大步数限制
-  - **推理偏离**：引入自我反思步骤（Reflexion），定期检查是否偏离目标；使用 Guardrail 限制行为范围
-- **错误恢复**：
-  - LangGraph Checkpointer：保存每步状态，支持从断点恢复
-  - 回退机制（Fallback）：主路径失败时切换到备用路径
-  - 人工介入（Human-in-the-loop）：关键步骤或不确定时请求人类确认
-- **监控告警**：记录每步的输入输出、耗时、Token 用量，异常时触发告警
-
-**深入追问：**
-- 如何设计一个通用的 Agent 错误处理中间件？
-- 在生产环境中如何做到 Agent 的可观测性（Observability）？
-
-> 相关来源：
-> - [美团AI Agent开发工程师面经](https://www.xiaohongshu.com/explore/688d81180000000025016420) - 求职青年 | 693赞
-> - [字节后端Agent中台一面凉](https://www.xiaohongshu.com/explore/699c2762000000000e00fbb7) - 老夏聊编程 | 473赞
-
----
-
-### Q13: 如何让 Agent 稳定输出结构化结果？
-**考察点：** 输出控制、工程实践
-**难度：** 进阶
-**答案要点：**
-- **Prompt 层面**：
-  - System Prompt 中明确输出格式要求（JSON Schema、XML 等）
-  - 提供 Few-shot 示例，展示期望的输出格式
-  - 使用分隔符标记结构化输出区域
-- **模型层面**：
-  - 使用 OpenAI 的 JSON Mode（`response_format={"type": "json_object"}`）
-  - 使用 Structured Output（基于 JSON Schema 强制约束输出格式）
-  - 使用 Instructor / Outlines 等库强制结构化输出
-- **后处理层面**：
-  - Pydantic 模型验证：定义数据模型，解析和校验 LLM 输出
-  - 正则表达式提取：从自由文本中提取结构化信息
-  - 重试机制：校验失败时将错误信息附上，要求 LLM 重新生成
-- **最佳实践**：三层防线 = Prompt 引导 + 模型约束 + 后处理校验
-
-**深入追问：**
-- 不同模型对结构化输出的支持差异？
-- 如何处理模型输出的"幻觉"内容混入结构化字段？
-
-> 相关来源：
-> - [Agent开发如何让大模型稳定输出结构化结果](https://www.xiaohongshu.com/explore/69b259a40000000022022450) - AI研学社 | 577赞
-> - [招Agent的开始问这些了](https://www.xiaohongshu.com/explore/688e2ff80000000023020191) - 凡人小北 | 918赞
 
 ---
 
@@ -439,60 +163,6 @@ Agent（智能体）是基于大语言模型（LLM）的自主系统，能够感
 > - [构建Agent就是调用大模型API？](https://www.xiaohongshu.com/explore/6964b8a1000000000b00ba19) - AI研学社 | 446赞
 > - [都写AI Agent，怎么拉开技术差距？](https://www.xiaohongshu.com/explore/699e9c3c000000002602f901) - 小傅哥 | 709赞
 > - [Agent开发真的要又懂AI又懂后端吗](https://www.xiaohongshu.com/explore/68b0096b000000001c0106ca) - 女孩庄周 | 686赞
-
----
-
-### Q16: MCP（Model Context Protocol）是什么？解决了什么问题？
-**考察点：** 技术前沿、协议设计
-**难度：** 进阶
-**答案要点：**
-- **定义**：MCP 是 Anthropic 提出的模型上下文协议，旨在标准化 LLM 与外部工具/数据源的连接方式
-- **解决的问题**：
-  - 工具集成碎片化：每个工具都需要单独的集成代码，MCP 提供统一接口
-  - "N×M 问题"：N 个 Agent 框架 × M 个工具，需要 N×M 个适配器；MCP 降低为 N+M
-  - 类比 USB 接口：为 AI 世界提供统一的"插口"标准
-- **核心概念**：
-  - MCP Server：工具提供方，暴露工具能力
-  - MCP Client：Agent 端，发现和调用工具
-  - 工具描述：标准化的工具能力描述格式
-- **与 Function Calling 的关系**：Function Calling 是 LLM 层面的工具调用机制，MCP 是更上层的工具发现和管理协议
-
-**深入追问：**
-- MCP 和 Google 的 A2A（Agent-to-Agent）协议有什么区别？
-- 如何自己实现一个 MCP Server？
-
-> 相关来源：
-> - [面试官：又看到个新词儿，让我来考考你](https://www.xiaohongshu.com/explore/69985617000000000a028daf) - 居丽叶 | 536赞
-> - [2026大模型Agent面试全攻略（下）](https://www.xiaohongshu.com/explore/69b4f22b000000002300777d) - AI实战领航员 | 162赞
-
----
-
-### Q17: 如何评估一个 Agent 系统的效果？
-**考察点：** 评估方法、质量保证
-**难度：** 深入
-**答案要点：**
-- **评估维度**：
-  - **任务完成率**：Agent 能否正确完成目标任务
-  - **步骤效率**：完成任务所需的平均步骤数/LLM 调用次数
-  - **Token 消耗**：总 Token 用量，直接影响成本
-  - **延迟**：端到端的响应时间
-  - **工具调用准确率**：是否选对了工具、参数是否正确
-  - **鲁棒性**：面对异常输入、工具失败时的表现
-  - **一致性**：相同输入多次执行结果是否一致
-- **评估方法**：
-  - 构建 Benchmark 测试集（包含各种难度的任务）
-  - 人工评估 + 自动评估（LLM-as-Judge）
-  - 端到端测试 + 单元测试（每个工具/模块的测试）
-  - A/B 测试对比不同架构/Prompt 策略的效果
-- **关键指标**：成功率 > 95%、平均步骤数最小化、Token 成本在预算内、P99 延迟可接受
-
-**深入追问：**
-- 如何构建 Agent 的 CI/CD 流水线？
-- 当 Agent 效果不好时，如何快速定位是哪个模块的问题？
-
-> 相关来源：
-> - [面试怎么讲？你的Agent效果咋样？](https://www.xiaohongshu.com/explore/688c564f000000002203b70e) - 亚慧AI产品经理 | 964赞
-> - [AI产品经理面试必问：怎么评估一个Agent指标](https://www.xiaohongshu.com/explore/69b3f9550000000023023762) - AI产品果果姐 | 439赞
 
 ---
 
@@ -616,9 +286,16 @@ Agent（智能体）是基于大语言模型（LLM）的自主系统，能够感
 
 ### Q20: 并行工具调用 vs 串行工具调用 — 如何设计高效的工具编排策略？
 
-<img src="svg/04_q20_parallel_serial.svg" alt="并行 vs 串行工具调用时序" width="100%"/>
+正文：[[Agent面试复习/02-工具调用与MCP#★★☆ 7. 多工具调用如何并行、去重与回放？|多工具调用如何并行、去重与回放？]]。
 
-**考频：中** | 来源：Agent 工程实践进阶题
+
+> [!example]- 原有代码／图示参考
+> 保留实现素材；代码未在本轮运行，API、示例参数和图中旧结论需按正文与实际版本核对。
+>
+> <img src="svg/04_q20_parallel_serial.svg" alt="并行 vs 串行工具调用时序" width="100%"/>
+>
+
+---
 
 ### 答题框架
 
@@ -688,10 +365,6 @@ if response.choices[0].message.tool_calls:
 > - [阿里大模型agent一面（贼难）](https://www.xiaohongshu.com/explore/69ab09440000000022039cb0) - 玥汐 | 273赞
 
 ---
-
-### Q21: MCP（Model Context Protocol）协议详解 — 架构、原语、传输层全面解析
-
-**考频：高** | 来源：2025-2026 最热新技术，必考
 
 ### 答题框架
 
@@ -802,10 +475,6 @@ Client → Server: resources/read (读取特定资源)
 > - [OpenClaw 是如何工作的？](https://www.xiaohongshu.com/explore/69ba3c620000000023011c60) - dqw | 905赞
 
 ---
-
-### Q22: MCP 与 Function Calling 的关系和区别 — 面试最易混淆的概念
-
-**考频：高** | 来源：概念辨析高频考点
 
 ### 答题框架
 
@@ -974,10 +643,6 @@ if __name__ == "__main__":
 
 ---
 
-### Q24: 工具调用失败的重试与降级策略 — 生产级 Agent 如何保障可靠性？
-
-**考频：中** | 来源：工程健壮性深入考察
-
 ### 答题框架
 
 **一、工具调用常见失败类型**
@@ -1049,7 +714,11 @@ for attempt in range(max_retries):
 
 ### Q25: 结构化输出保障 — JSON Mode、Structured Output 与 Constrained Decoding
 
-**考频：中** | 来源：Agent 稳定性工程实践
+正文：[[Agent面试复习/02-工具调用与MCP#★★☆ 4. JSON Mode、Structured Output、约束解码分别保证什么？|JSON Mode、Structured Output、约束解码分别保证什么？]]。
+
+下方是旧版 API 示意，不能据此认定严格 Schema 的支持范围或可靠性百分比；生产调用须校验拒绝、截断与业务语义。
+
+---
 
 ### 答题框架
 
@@ -1139,48 +808,11 @@ result = generator("用户问题：查询北京天气")
 
 ---
 
-### Q26: Agents-as-Tools 模式与 A2A 协议 — Agent 编排的高级模式
-
-<img src="svg/04_q26_agents_as_tools.svg" alt="Agents-as-Tools 层次化编排" width="100%"/>
-
-**考频：中** | 来源：多 Agent 架构进阶
-
 ### 答题框架
 
-**一、Agents-as-Tools 模式**
+**一、Agents-as-Tools 与 Supervisor**
 
-核心思想：**将一个 Agent 封装为另一个 Agent 的工具**，实现层次化的 Agent 编排。
-
-```
-主 Agent（Orchestrator）
-├── Tool 1: search_agent（专门做检索的 Agent）
-├── Tool 2: code_agent（专门写代码的 Agent）
-├── Tool 3: analysis_agent（专门做数据分析的 Agent）
-└── Tool 4: get_weather（普通工具函数）
-```
-
-- **主 Agent** 只负责任务理解和分发，不直接执行具体操作
-- **子 Agent 作为工具** 被主 Agent 调用，各自有独立的 Prompt、工具集、记忆
-- 子 Agent 可以有自己的 Agent 循环（嵌套 Agent Loop）
-
-**优势**：
-- 模块化：每个子 Agent 可独立开发、测试、优化
-- 专业化：每个子 Agent 有针对性的 Prompt 和工具集
-- 可扩展：新增能力只需添加新的子 Agent
-
-**劣势**：
-- 延迟叠加：主 Agent → 子 Agent → 工具，多层调用延迟累加
-- 调试困难：嵌套层级多时，错误定位复杂
-- Token 消耗大：每个 Agent 都有自己的 context
-
-**二、与 Supervisor 模式的区别**
-
-| 维度 | Agents-as-Tools | Supervisor |
-|------|----------------|------------|
-| 子 Agent 感知 | 不知道自己被谁调用 | 知道有一个主管在协调 |
-| 通信方式 | 通过工具调用的输入/输出 | 通过共享消息/状态 |
-| 灵活性 | 主 Agent 自由选择调用 | 主管按策略分发 |
-| 适用场景 | 任务类型多样，动态选择 | 固定团队，角色明确 |
+[[Agent面试复习/01-架构与规划#★★★ 9. 怎么判断一个系统该做成单 Agent，还是多 Agent？|控制权、协作契约与通信方式]]。Agents-as-Tools 可以实现 Supervisor 编排，不以“子 Agent 是否知道调用者”区分。
 
 **三、A2A（Agent-to-Agent）协议**
 

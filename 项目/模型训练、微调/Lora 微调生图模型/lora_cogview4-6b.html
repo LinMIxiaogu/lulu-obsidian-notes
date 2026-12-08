@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lora 微调 CogView4-6B · 面试笔记</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,500&family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+SC:wght@300;400;500;700&family=Noto+Serif+SC:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#FBF5EA;
+    --bg-deep:#F6EDDC;
+    --sidebar:#F1E7D4;
+    --card:#FFFDF7;
+    --card-2:#FDF7EB;
+    --ink:#322C24;
+    --ink-soft:#5A5142;
+    --muted:#9C8E78;
+    --accent:#BC5A35;
+    --accent-2:#CC9248;
+    --accent-soft:#EBD4B4;
+    --line:#E8DAC1;
+    --line-soft:#F0E6D4;
+    --code-bg:#2A241D;
+    --code-ink:#ECE2CF;
+    --code-dim:#9A8E75;
+    --code-accent:#E0A86A;
+    --code-green:#A9B97A;
+    --code-blue:#88A9B0;
+    --shadow:0 1px 2px rgba(80,55,20,.04),0 8px 28px -12px rgba(110,70,20,.18);
+    --shadow-sm:0 1px 2px rgba(80,55,20,.05);
+    --sidebar-w:300px;
+  }
+
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:'Noto Sans SC',-apple-system,BlinkMacSystemFont,sans-serif;
+    font-weight:300;
+    line-height:1.75;
+    font-size:16px;
+    letter-spacing:.01em;
+    -webkit-font-smoothing:antialiased;
+    background-image:
+      radial-gradient(circle at 12% 8%, rgba(204,146,72,.06), transparent 40%),
+      radial-gradient(circle at 88% 92%, rgba(188,90,53,.05), transparent 45%);
+    background-attachment:fixed;
+  }
+
+  /* ===== Sidebar ===== */
+  .sidebar{
+    position:fixed;
+    top:0;left:0;bottom:0;
+    width:var(--sidebar-w);
+    background:var(--sidebar);
+    border-right:1px solid var(--line);
+    overflow-y:auto;
+    padding:30px 0 60px;
+    z-index:40;
+    transition:transform .32s cubic-bezier(.4,0,.2,1);
+  }
+  .sidebar::-webkit-scrollbar{width:8px;}
+  .sidebar::-webkit-scrollbar-thumb{background:var(--accent-soft);border-radius:8px;}
+  .sidebar::-webkit-scrollbar-track{background:transparent;}
+
+  .brand{padding:0 26px 22px;border-bottom:1px solid var(--line);margin-bottom:14px;}
+  .brand .kicker{
+    font-family:'JetBrains Mono',monospace;
+    font-size:10.5px;letter-spacing:.28em;text-transform:uppercase;
+    color:var(--accent);font-weight:500;margin-bottom:10px;
+  }
+  .brand h1{
+    font-family:'Noto Serif SC','Fraunces',serif;
+    font-weight:600;font-size:22px;line-height:1.3;margin:0;color:var(--ink);
+  }
+  .brand .sub{font-size:12px;color:var(--muted);margin-top:8px;font-weight:300;}
+
+  .toc{padding:6px 14px;}
+  .toc-group{margin-bottom:4px;}
+  .toc-chapter{
+    width:100%;
+    display:flex;align-items:center;gap:10px;
+    background:none;border:none;cursor:pointer;
+    padding:11px 12px;border-radius:10px;
+    text-align:left;color:var(--ink);
+    font-family:'Noto Sans SC';font-size:14.5px;font-weight:500;
+    transition:background .18s;
+  }
+  .toc-chapter:hover{background:rgba(188,90,53,.07);}
+  .toc-chapter .num{
+    font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;
+    color:#fff;background:var(--accent);
+    width:22px;height:22px;border-radius:6px;
+    display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  }
+  .toc-chapter .label{flex:1;line-height:1.35;}
+  .toc-chapter .chev{
+    width:16px;height:16px;color:var(--muted);flex-shrink:0;
+    transition:transform .28s cubic-bezier(.4,0,.2,1);
+  }
+  .toc-group.open .toc-chapter .chev{transform:rotate(90deg);}
+
+  .toc-list{
+    list-style:none;margin:0;padding:0 0 0 0;
+    overflow:hidden;max-height:0;
+    transition:max-height .34s cubic-bezier(.4,0,.2,1);
+  }
+  .toc-group.open .toc-list{max-height:600px;}
+  .toc-list li a{
+    display:block;
+    padding:7px 12px 7px 46px;
+    font-size:12.8px;color:var(--ink-soft);font-weight:300;
+    text-decoration:none;border-radius:8px;line-height:1.4;
+    border-left:2px solid transparent;margin:1px 8px 1px 18px;
+    transition:all .16s;
+  }
+  .toc-list li a:hover{color:var(--accent);background:rgba(204,146,72,.1);}
+  .toc-list li a.active{
+    color:var(--accent);font-weight:500;
+    background:linear-gradient(90deg,rgba(188,90,53,.12),transparent);
+    border-left-color:var(--accent);
+  }
+
+  /* ===== Layout ===== */
+  .main{
+    margin-left:var(--sidebar-w);
+    padding:0;
+    min-height:100vh;
+    transition:margin-left .32s cubic-bezier(.4,0,.2,1);
+  }
+  .topbar{
+    position:sticky;top:0;z-index:30;
+    background:rgba(251,245,234,.86);
+    backdrop-filter:blur(12px);
+    border-bottom:1px solid var(--line);
+    padding:13px 40px;
+    display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  }
+  .topbar .crumb{
+    font-family:'JetBrains Mono',monospace;font-size:11px;
+    letter-spacing:.14em;color:var(--muted);text-transform:uppercase;
+    flex:1;min-width:120px;
+  }
+  .topbar .crumb b{color:var(--accent);font-weight:700;}
+  .ctrl{
+    font-family:'Noto Sans SC';font-size:12.5px;font-weight:400;
+    background:var(--card);border:1px solid var(--line);
+    color:var(--ink-soft);padding:7px 14px;border-radius:20px;
+    cursor:pointer;transition:all .18s;display:inline-flex;align-items:center;gap:6px;
+  }
+  .ctrl:hover{border-color:var(--accent);color:var(--accent);background:#fff;}
+  .ctrl.on{background:var(--accent);color:#fff;border-color:var(--accent);}
+  .ctrl svg{width:14px;height:14px;}
+
+  .content{max-width:920px;margin:0 auto;padding:44px 40px 120px;}
+
+  /* hero */
+  .hero{margin-bottom:8px;}
+  .hero .eyebrow{
+    font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.26em;
+    text-transform:uppercase;color:var(--accent);font-weight:500;
+  }
+  .hero h1{
+    font-family:'Fraunces','Noto Serif SC',serif;font-weight:600;
+    font-size:clamp(34px,5vw,52px);line-height:1.08;margin:14px 0 0;
+    color:var(--ink);letter-spacing:-.01em;
+  }
+  .hero h1 .mono{font-family:'JetBrains Mono',monospace;font-weight:500;font-size:.62em;color:var(--accent);letter-spacing:0;}
+  .hero p{color:var(--ink-soft);font-size:15.5px;max-width:600px;margin:18px 0 0;font-weight:300;}
+  .hero .meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px;}
+  .tag{
+    font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:500;
+    padding:5px 12px;border-radius:6px;
+    background:var(--bg-deep);color:var(--ink-soft);border:1px solid var(--line);
+  }
+  .tag.hot{background:linear-gradient(135deg,var(--accent),#a94a29);color:#fff;border:none;}
+
+  .rule{height:1px;background:linear-gradient(90deg,var(--accent-soft),transparent);margin:46px 0 38px;border:none;}
+
+  /* chapter heading */
+  .chapter{margin-bottom:54px;scroll-margin-top:80px;}
+  .chapter > .ch-head{display:flex;align-items:baseline;gap:16px;margin-bottom:26px;}
+  .ch-head .ch-num{
+    font-family:'Fraunces',serif;font-style:italic;font-weight:500;
+    font-size:42px;color:var(--accent-soft);line-height:1;
+  }
+  .ch-head h2{
+    font-family:'Noto Serif SC','Fraunces',serif;font-weight:600;
+    font-size:27px;margin:0;color:var(--ink);line-height:1.2;
+  }
+  .ch-head .ch-line{flex:1;height:1px;background:var(--line);align-self:center;}
+
+  /* Q&A card */
+  .qa{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:16px;
+    margin-bottom:18px;
+    box-shadow:var(--shadow-sm);
+    overflow:hidden;
+    scroll-margin-top:78px;
+    transition:box-shadow .2s,border-color .2s;
+  }
+  .qa[open]{box-shadow:var(--shadow);border-color:var(--accent-soft);}
+  .qa > summary{
+    list-style:none;cursor:pointer;
+    padding:20px 24px;
+    display:flex;align-items:flex-start;gap:14px;
+    user-select:none;
+  }
+  .qa > summary::-webkit-details-marker{display:none;}
+  .qa .q-badge{
+    font-family:'JetBrains Mono',monospace;font-weight:700;font-size:12px;
+    color:#fff;background:var(--accent);
+    padding:3px 9px;border-radius:6px;flex-shrink:0;margin-top:2px;
+    letter-spacing:.04em;
+  }
+  .qa .q-text{
+    flex:1;font-family:'Noto Serif SC',serif;font-weight:600;
+    font-size:16.5px;color:var(--ink);line-height:1.5;
+  }
+  .qa .q-chev{
+    width:20px;height:20px;color:var(--accent);flex-shrink:0;margin-top:3px;
+    transition:transform .3s cubic-bezier(.4,0,.2,1);
+  }
+  .qa[open] > summary .q-chev{transform:rotate(180deg);}
+  .qa .answer{
+    padding:4px 26px 24px;
+    border-top:1px solid var(--line-soft);
+    margin:0 0 0;
+    animation:fade .35s ease;
+  }
+  @keyframes fade{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:none;}}
+
+  .answer > .lead{color:var(--ink-soft);margin:18px 0 6px;}
+
+  /* sub blocks (collapsible explanations) */
+  .block{
+    border:1px solid var(--line-soft);
+    border-radius:12px;
+    margin:14px 0;
+    background:var(--card-2);
+    overflow:hidden;
+  }
+  .block > summary{
+    list-style:none;cursor:pointer;user-select:none;
+    padding:13px 18px;
+    display:flex;align-items:center;gap:11px;
+    font-family:'Noto Sans SC';font-weight:500;font-size:14.5px;color:var(--ink);
+    transition:background .16s;
+  }
+  .block > summary:hover{background:rgba(204,146,72,.06);}
+  .block > summary::-webkit-details-marker{display:none;}
+  .block .b-dot{
+    width:7px;height:7px;border-radius:50%;flex-shrink:0;
+    background:var(--accent-2);box-shadow:0 0 0 3px rgba(204,146,72,.18);
+  }
+  .block .b-chev{
+    width:15px;height:15px;color:var(--muted);margin-left:auto;flex-shrink:0;
+    transition:transform .28s;
+  }
+  .block[open] > summary .b-chev{transform:rotate(180deg);}
+  .block[open] > summary{border-bottom:1px solid var(--line-soft);}
+  .block .b-body{padding:6px 18px 16px;}
+  .block .b-body > p:first-child{margin-top:10px;}
+
+  p{margin:12px 0;}
+  .answer h4{
+    font-family:'Noto Sans SC';font-weight:500;font-size:14px;
+    color:var(--accent);margin:20px 0 6px;
+    display:flex;align-items:center;gap:8px;
+  }
+  .answer h4::before{content:"";width:14px;height:2px;background:var(--accent);border-radius:2px;}
+
+  /* concise answer list */
+  .ans-list{margin:8px 0 16px;padding:0;list-style:none;counter-reset:ans;}
+  .ans-list li{
+    counter-increment:ans;position:relative;
+    padding:7px 0 7px 34px;color:var(--ink-soft);line-height:1.65;
+    border-bottom:1px solid var(--line-soft);
+  }
+  .ans-list li:last-child{border-bottom:none;}
+  .ans-list li::before{
+    content:counter(ans);position:absolute;left:0;top:8px;
+    width:21px;height:21px;border-radius:6px;
+    background:var(--bg-deep);border:1px solid var(--accent-soft);
+    color:var(--accent);font-family:'JetBrains Mono',monospace;
+    font-size:11px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .ans-list li strong{color:var(--ink);font-weight:500;}
+
+  /* code */
+  pre{
+    background:var(--code-bg);
+    color:var(--code-ink);
+    border-radius:11px;
+    padding:16px 18px;
+    overflow-x:auto;
+    margin:14px 0;
+    font-family:'JetBrains Mono',monospace;
+    font-size:12.8px;line-height:1.62;
+    border:1px solid #3a3228;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.02);
+    position:relative;
+  }
+  pre::-webkit-scrollbar{height:8px;}
+  pre::-webkit-scrollbar-thumb{background:#4d4536;border-radius:8px;}
+  pre code{font-family:inherit;white-space:pre;}
+  pre.lang::before{
+    content:attr(data-lang);
+    position:absolute;top:0;right:0;
+    font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--code-dim);background:rgba(0,0,0,.2);
+    padding:3px 9px;border-bottom-left-radius:8px;
+  }
+  :not(pre) > code{
+    font-family:'JetBrains Mono',monospace;font-size:.86em;
+    background:var(--bg-deep);color:var(--accent);
+    padding:2px 6px;border-radius:5px;border:1px solid var(--line);
+  }
+
+  /* tables */
+  .tw{overflow-x:auto;margin:16px 0;border-radius:11px;border:1px solid var(--line);}
+  table{border-collapse:collapse;width:100%;font-size:13.5px;background:var(--card);}
+  thead th{
+    background:var(--bg-deep);color:var(--ink);
+    font-weight:500;text-align:left;padding:11px 15px;
+    border-bottom:2px solid var(--accent-soft);
+    font-family:'Noto Sans SC';white-space:nowrap;
+  }
+  tbody td{padding:10px 15px;border-bottom:1px solid var(--line-soft);color:var(--ink-soft);vertical-align:top;}
+  tbody tr:last-child td{border-bottom:none;}
+  tbody tr:hover{background:var(--card-2);}
+  tbody td strong{color:var(--accent);font-weight:500;}
+  tbody td:first-child{font-weight:500;color:var(--ink);}
+
+  /* summary callout */
+  .keypoint{
+    margin:22px 0 6px;
+    background:linear-gradient(135deg,rgba(204,146,72,.13),rgba(188,90,53,.07));
+    border:1px solid var(--accent-soft);
+    border-left:4px solid var(--accent);
+    border-radius:0 12px 12px 0;
+    padding:16px 20px;
+    position:relative;
+  }
+  .keypoint .kp-tag{
+    font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;
+    letter-spacing:.2em;text-transform:uppercase;color:var(--accent);
+    display:flex;align-items:center;gap:7px;margin-bottom:8px;
+  }
+  .keypoint .kp-tag svg{width:14px;height:14px;}
+  .keypoint p{margin:0;color:var(--ink);font-size:14.5px;line-height:1.7;font-weight:400;}
+
+  /* sidebar collapse button (inside sidebar header) */
+  .collapse-btn{
+    position:absolute;top:26px;right:18px;
+    background:var(--card);border:1px solid var(--line);
+    width:30px;height:30px;border-radius:8px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    color:var(--ink-soft);transition:all .18s;z-index:2;
+  }
+  .collapse-btn:hover{color:var(--accent);border-color:var(--accent);}
+  .collapse-btn svg{width:16px;height:16px;}
+
+  /* menu / show-sidebar toggle (top bar) */
+  .menu-btn{
+    display:flex;background:var(--card);border:1px solid var(--line);
+    border-radius:9px;width:38px;height:38px;cursor:pointer;
+    align-items:center;justify-content:center;color:var(--ink);flex-shrink:0;
+    transition:all .18s;
+  }
+  .menu-btn:hover{color:var(--accent);border-color:var(--accent);}
+  .menu-btn svg{width:20px;height:20px;}
+  /* on desktop, the menu-btn only matters when collapsed */
+  body:not(.collapsed) .menu-btn{display:none;}
+
+  /* collapsed state (desktop): hide sidebar, expand content */
+  body.collapsed .sidebar{transform:translateX(-100%);}
+  body.collapsed .main{margin-left:0;}
+
+  .overlay{
+    display:none;position:fixed;inset:0;background:rgba(50,40,25,.4);
+    z-index:35;backdrop-filter:blur(2px);
+  }
+
+  .footer{
+    text-align:center;color:var(--muted);font-size:12px;
+    padding:30px 0 0;border-top:1px solid var(--line);margin-top:50px;
+    font-family:'JetBrains Mono',monospace;letter-spacing:.05em;
+  }
+
+  @media(max-width:980px){
+    .sidebar{transform:translateX(-100%);box-shadow:0 0 40px rgba(80,55,20,.2);}
+    body.nav-open .sidebar{transform:translateX(0);}
+    body.nav-open .overlay{display:block;}
+    .main{margin-left:0;}
+    .menu-btn,
+    body:not(.collapsed) .menu-btn{display:flex;}
+    .collapse-btn{display:none;}
+    .content{padding:34px 22px 100px;}
+    .topbar{padding:11px 18px;}
+  }
+  @media(max-width:560px){
+    .ch-head .ch-num{font-size:32px;}
+    .ch-head h2{font-size:22px;}
+    .qa > summary{padding:16px 16px;}
+    .answer{padding:4px 16px 18px;}
+    .ctrl .lbl{display:none;}
+    .ctrl{padding:7px 10px;}
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ SIDEBAR ============ -->
+<aside class="sidebar" id="sidebar">
+  <button class="collapse-btn" id="collapseBtn" aria-label="收起目录" title="收起目录">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
+  </button>
+  <div class="brand">
+    <div class="kicker">Interview Notes</div>
+    <h1>Lora 微调<br>CogView4-6B</h1>
+    <div class="sub">扩散生图 · 参数高效微调 · 训练与部署</div>
+  </div>
+  <nav class="toc" id="toc"></nav>
+</aside>
+<div class="overlay" id="overlay"></div>
+
+<!-- ============ MAIN ============ -->
+<div class="main">
+  <div class="topbar">
+    <button class="menu-btn" id="menuBtn" aria-label="菜单">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <div class="crumb" id="crumb"><b>00</b> / 开始阅读</div>
+    <button class="ctrl" id="quizBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12" y2="17"/><circle cx="12" cy="12" r="10"/></svg>
+      <span class="lbl">面试模式</span>
+    </button>
+    <button class="ctrl" id="toggleAll">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="7 13 12 18 17 13"/><polyline points="7 6 12 11 17 6"/></svg>
+      <span class="lbl">全部展开</span>
+    </button>
+  </div>
+
+  <div class="content">
+    <header class="hero">
+      <div class="eyebrow">Diffusion · LoRA · PEFT</div>
+      <h1>用 LoRA 微调 <span class="mono">CogView4-6B</span></h1>
+      <p>从扩散生图的工作原理，到 LoRA 低秩分解的本质，再到完整训练流程与服务部署 —— 一份面向面试的系统化问答笔记。</p>
+      <div class="meta">
+        <span class="tag hot">6B 参数</span>
+        <span class="tag">Flow Matching</span>
+        <span class="tag">PEFT / LoRA</span>
+        <span class="tag">DiT Transformer</span>
+        <span class="tag">FastAPI 部署</span>
+      </div>
+    </header>
+    <hr class="rule">
+
+    <!-- ============ CHAPTER 1 ============ -->
+    <section class="chapter" id="ch-1" data-num="01" data-title="扩散生图模型工作原理">
+      <div class="ch-head">
+        <span class="ch-num">01</span>
+        <h2>扩散生图模型工作原理</h2>
+        <span class="ch-line"></span>
+      </div>
+
+      <details class="qa" open id="q-1-1" data-q="工作原理总览">
+        <summary>
+          <span class="q-badge">Q</span>
+          <span class="q-text">总结扩散生图模型（以 CogView4 为例）的完整工作原理？</span>
+          <svg class="q-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="answer">
+          <p class="lead">核心思路：训练时让模型学会「破坏」的规律，推理时沿反方向把噪音走回成图。</p>
+
+          <details class="block" open>
+            <summary><span class="b-dot"></span>训练阶段：学会"破坏"的规律<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p>目标：给模型看一张"被破坏到一半"的图，让它学会预测破坏的方向。</p>
+<pre class="lang" data-lang="pipeline"><code>Step 1  原图 → VAE编码 → latent x_0  [B, 16, 128, 128]
+        （像素空间压缩60倍，后续所有操作都在latent空间）
+
+Step 2  文字 → GLM-4编码 → prompt_embedding  [B, 224, 4096]
+        （文字条件，控制生成内容）
+
+Step 3  随机采样噪音 ε ~ N(0,1)，随机采样时间步 t ∈ [0, T]
+        按线性插值加噪：
+        x_t = (1-t) * x_0  +  t * ε
+        t≈0 → 几乎是原图，t≈1 → 几乎是纯噪音
+
+Step 4  把 x_t 切成 4096 个 2×2 的 patch，每个 patch → visual token
+        文字 token（224个）和图像 token（4096个）拼在一起
+        送入 30 层 DiT Transformer（双向全注意力，非因果）
+        时间步 t 通过 AdaLayerNorm 注入每一层
+
+Step 5  Transformer 输出预测值，与 model_label 算 MSE loss
+        model_label = ε - x_0  （从原图指向纯噪音的速度向量）
+        loss = mean((预测值 - (ε - x_0))²)</code></pre>
+            </div>
+          </details>
+
+          <details class="block" open>
+            <summary><span class="b-dot"></span>推理阶段：沿反方向走回原图<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+<pre class="lang" data-lang="inference"><code>纯随机噪音 z_T
+    ↓
+    用文字引导，Transformer 预测此刻的速度向量 v
+    ↓
+    往反方向走一小步：z_{t-1} = z_t - v * Δt
+    ↓
+    重复 ~20 步（Flow Matching 路径是直线，比 DDPM 快 50 倍）
+    ↓
+    z_0（干净的 latent）
+    ↓
+    VAE 解码 → 最终图像</code></pre>
+            </div>
+          </details>
+
+          <details class="block" open>
+            <summary><span class="b-dot"></span>三个关键组件的分工<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <div class="tw"><table>
+                <thead><tr><th>组件</th><th>职责</th><th>微调时是否更新</th></tr></thead>
+                <tbody>
+                  <tr><td>VAE</td><td>压缩/还原图像，做编解码</td><td>固定不动</td></tr>
+                  <tr><td>GLM-4</td><td>把文字变成向量</td><td>固定不动</td></tr>
+                  <tr><td>DiT Transformer</td><td>接收加噪 latent + 文字 + 时间步，输出速度向量</td><td><strong>唯一被训练的部分</strong></td></tr>
+                </tbody>
+              </table></div>
+            </div>
+          </details>
+
+          <details class="block" open>
+            <summary><span class="b-dot"></span>Flow Matching vs DDPM<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <div class="tw"><table>
+                <thead><tr><th></th><th>DDPM</th><th>Flow Matching (CogView4)</th></tr></thead>
+                <tbody>
+                  <tr><td>路径形状</td><td>弯曲（随机游走）</td><td>直线（线性插值）</td></tr>
+                  <tr><td>推理步数</td><td>1000 步</td><td>~20 步</td></tr>
+                  <tr><td>训练目标</td><td>预测噪音 ε</td><td>预测速度向量 ε − x_0</td></tr>
+                  <tr><td>速度向量含义</td><td>—</td><td>从原图指向纯噪音的方向箭头</td></tr>
+                </tbody>
+              </table></div>
+            </div>
+          </details>
+
+          <div class="keypoint">
+            <div class="kp-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>一句话总结</div>
+            <p>训练时把干净图像和随机噪音做线性插值得到"半噪图"，让 Transformer 学会预测插值方向；推理时从纯噪音出发，每步按预测方向反向走 20 步，配合文字条件引导，最终 VAE 解码出图像。</p>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- ============ CHAPTER 2 ============ -->
+    <section class="chapter" id="ch-2" data-num="02" data-title="理解 LoRA 是什么">
+      <div class="ch-head">
+        <span class="ch-num">02</span>
+        <h2>理解 LoRA 是什么</h2>
+        <span class="ch-line"></span>
+      </div>
+
+      <details class="qa" open id="q-2-1" data-q="LoRA 原理 / 超参 / 注入位置">
+        <summary>
+          <span class="q-badge">Q</span>
+          <span class="q-text">LoRA 的原理、核心超参数、注入位置和实际效果是什么？</span>
+          <svg class="q-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="answer">
+
+          <details class="block" open>
+            <summary><span class="b-dot"></span>核心问题：全量微调为什么贵<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p>CogView4-6B 的 DiT Transformer 有 60 亿参数，全量微调（SFT）意味着：所有参数都要存梯度 + 优化器状态（Adam），显存需求 80GB+，需要 8 卡 A100 才够。</p>
+            </div>
+          </details>
+
+          <details class="block" open>
+            <summary><span class="b-dot"></span>LoRA 的核心思想：低秩分解<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p>LoRA 的假设：<strong>微调时权重的变化量是低秩的</strong>，即有意义的变化只发生在少数几个方向上。不直接修改原始权重矩阵 W，而是在旁边插入两个小矩阵 A、B：</p>
+<pre><code>原始权重:  W           形状 [2560, 2560]，参数量 6,553,600
+LoRA新增:  B × A       B: [2560, r]，A: [r, 2560]，r=16
+                       参数量 = 2560×16 + 16×2560 = 81,920
+
+实际计算:  W' = W + (alpha/r) × B × A</code></pre>
+              <p>训练时 W 完全冻结，只有 A 和 B 在更新。</p>
+            </div>
+          </details>
+
+          <details class="block">
+            <summary><span class="b-dot"></span>r 和 alpha：两个核心超参数<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p><strong>r（秩）</strong> 同时决定两件事：</p>
+<pre><code>第一：A、B 矩阵的大小
+  r 越小 → A/B 越小 → 参数越少
+  r 越大 → A/B 越大 → 参数越多
+
+第二：能表达的"变化方向"数量
+  B×A 是一个秩为 r 的矩阵
+  r=1   → 所有变化只沿 1 个方向，极度受限
+  r=16  → 能表达 16 个独立方向的变化（本项目）
+  r=2560→ 退化成全量微调</code></pre>
+              <p><strong>alpha（缩放系数）</strong> 控制叠加幅度：</p>
+<pre><code>实际叠加量 = (alpha / r) × B×A
+
+本项目 r=16, alpha=16：
+  缩放系数 = 16/16 = 1.0
+  → LoRA 学到的变化以全强度叠加，与原始模型输出等权</code></pre>
+              <p>两个参数解耦，可以独立调节：</p>
+              <div class="tw"><table>
+                <thead><tr><th>参数</th><th>管什么</th></tr></thead>
+                <tbody>
+                  <tr><td>r</td><td>变化的<strong>复杂度</strong>（能学多少方向）</td></tr>
+                  <tr><td>alpha/r</td><td>变化的<strong>幅度</strong>（学到的东西叠加多重）</td></tr>
+                </tbody>
+              </table></div>
+            </div>
+          </details>
+
+          <details class="block">
+            <summary><span class="b-dot"></span>注入位置：只加在注意力的 Q K V O<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p>项目配置在 <code>src/cogkit/utils/lora.py:33</code>：</p>
+<pre class="lang" data-lang="python"><code>LoraConfig(
+    r=16,
+    lora_alpha=16,
+    target_modules=["to_q", "to_k", "to_v", "to_out.0"],
+)</code></pre>
+              <p>DiT 有 30 层，每层 4 个矩阵：</p>
+<pre><code>注入总数 = 30层 × 4个矩阵 = 120 对 (A, B)
+VAE、GLM-4 文本编码器完全不碰</code></pre>
+            </div>
+          </details>
+
+          <details class="block">
+            <summary><span class="b-dot"></span>初始化：B 全零保证训练稳定<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+<pre><code>A：随机初始化（高斯分布）
+B：全部初始化为 0
+
+→ 训练开始时 B×A = 0，模型行为和原始完全一样
+→ 从零开始学习增量，不会一开始就破坏原模型</code></pre>
+            </div>
+          </details>
+
+          <details class="block">
+            <summary><span class="b-dot"></span>保存产物极小<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+<pre><code>全量微调保存：~24GB（完整模型权重）
+LoRA 保存：  ~40MB（只有 120 对 A/B 矩阵）
+文件名：adapter_model.safetensors</code></pre>
+              <p>推理时把 LoRA 叠加回原模型：<code>W' = W + 1.0 × B×A</code>，原模型文件本身不变。</p>
+            </div>
+          </details>
+
+          <div class="keypoint">
+            <div class="kp-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>一句话总结</div>
+            <p>LoRA 冻结原始权重，在注意力的 Q/K/V/O 旁边各插入两个小矩阵 A（[r, l]）和 B（[d, r]），r 决定能学多复杂的变化，alpha/r 控制叠加幅度，训练时只更新 A/B。参数量从 60 亿降到百万级，显存从 80GB+ 降到 20GB，产物只有 ~40MB。</p>
+          </div>
+        </div>
+      </details>
+
+      <details class="qa" open id="q-2-2" data-q="PEFT 库的作用">
+        <summary>
+          <span class="q-badge">Q</span>
+          <span class="q-text">PEFT 是什么，在项目里起什么作用？</span>
+          <svg class="q-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="answer">
+          <p class="lead">PEFT（Parameter-Efficient Fine-Tuning）是 HuggingFace 的库，<strong>把 LoRA 的工程实现全包了</strong>。</p>
+          <p>LoRA 是算法思想，PEFT 是实现它的工具：</p>
+<pre><code>LoRA  → 设计图：冻结W，插入低秩A/B，只训练A/B
+PEFT  → 施工队：自动找层、注入矩阵、冻结权重、保存加载</code></pre>
+          <p>项目里实际只用了 4 个函数（<code>src/cogkit/utils/lora.py</code>）：</p>
+<pre class="lang" data-lang="python"><code>LoraConfig                 # 定义配置：r、alpha、注入哪些层
+inject_adapter_in_model    # 遍历模型，自动注入 120 对 A/B
+get_peft_model_state_dict  # 保存时只提取 A/B 权重
+set_peft_model_state_dict  # 加载时把 A/B 恢复到对应位置</code></pre>
+          <p>没有 PEFT 的话，需要手动遍历 30 层 × 4 个矩阵，逐一替换并冻结，极易出错。</p>
+        </div>
+      </details>
+    </section>
+
+    <!-- ============ CHAPTER 3 ============ -->
+    <section class="chapter" id="ch-3" data-num="03" data-title="训练流程">
+      <div class="ch-head">
+        <span class="ch-num">03</span>
+        <h2>训练流程</h2>
+        <span class="ch-line"></span>
+      </div>
+
+      <details class="qa" open id="q-3-1" data-q="数据集格式">
+        <summary>
+          <span class="q-badge">Q</span>
+          <span class="q-text">t2i（文生图）任务的数据集格式要求是什么？</span>
+          <svg class="q-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="answer">
+          <details class="block" open>
+            <summary><span class="b-dot"></span>train/metadata.jsonl<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p>每行一条 JSON，<code>file_name</code> 对应图片文件名，<code>prompt</code> 是图片的文字描述：</p>
+<pre class="lang" data-lang="jsonl"><code>{"file_name": "image_001.png", "prompt": "A curious mouse watches a distressed cow..."}
+{"file_name": "image_002.png", "prompt": "A dynamic sequence unfolds on the deck of a ship..."}</code></pre>
+            </div>
+          </details>
+
+          <details class="block" open>
+            <summary><span class="b-dot"></span>test/prompt.jsonl<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p>验证集只有 prompt，没有图片。训练过程中按这些 prompt 生成图片，用于观察模型效果：</p>
+<pre class="lang" data-lang="jsonl"><code>{"prompt": "A black and white animated scene unfolds with an anthropomorphic goat..."}
+{"prompt": "A vibrant cherry red sports car sits proudly under the gleaming sun..."}</code></pre>
+            </div>
+          </details>
+
+          <details class="block">
+            <summary><span class="b-dot"></span>为什么没有测试集<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p>项目把验证集目录命名为 <code>test/</code>，但它扮演的是<strong>验证集</strong>的角色：训练过程中每隔 <code>validation_steps</code> 步，用其中的 prompt 生图，监控当前训练效果，属于边训边看。</p>
+              <p>没有设计真正测试集，是因为 LoRA 微调生图的效果评估通常是<strong>定性的</strong>（人眼看图质量），不像分类任务有客观指标，训练完直接人工生图评估即可。</p>
+              <div class="tw"><table>
+                <thead><tr><th></th><th>用途</th><th>什么时候用</th></tr></thead>
+                <tbody>
+                  <tr><td>训练集 <code>train/</code></td><td>更新模型权重</td><td>每个 step</td></tr>
+                  <tr><td>验证集 <code>test/</code></td><td>监控训练质量，观察有没有过拟合</td><td>每隔 validation_steps 步</td></tr>
+                  <tr><td>测试集（无）</td><td>训练完成后的最终客观评估</td><td>本项目不需要</td></tr>
+                </tbody>
+              </table></div>
+            </div>
+          </details>
+
+          <details class="block">
+            <summary><span class="b-dot"></span>注意事项<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p>图片格式 <code>.png</code>；训练过程会在 <code>train/</code> 目录下自动生成 <code>.cache/</code> 目录，预计算并缓存 latent 和 prompt embedding，加速后续 epoch。如果更换了数据集，<strong>必须手动删除 .cache/ 目录</strong>再重新训练，否则用的是旧数据的缓存。</p>
+            </div>
+          </details>
+        </div>
+      </details>
+
+      <details class="qa" open id="q-3-2" data-q="batch / grad_accum / lr 关系">
+        <summary>
+          <span class="q-badge">Q</span>
+          <span class="q-text">batch_size、gradient_accumulation_steps、learning_rate 三者含义与联动关系？</span>
+          <svg class="q-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="answer">
+          <details class="block" open>
+            <summary><span class="b-dot"></span>batch_size<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p>每次更新权重，模型需要看一批数据来计算梯度：</p>
+<pre><code>batch_size = 1  → 每步看 1 张图，算一次梯度，更新一次权重
+batch_size = 4  → 每步看 4 张图，梯度取平均，更新一次权重</code></pre>
+              <p>batch_size 越大，梯度方向越稳定（多张图的平均），训练更平滑。本项目在单卡 24GB（RTX 4090）上用 <code>batch_size=2</code>，再往上加就容易 OOM。</p>
+            </div>
+          </details>
+
+          <details class="block" open>
+            <summary><span class="b-dot"></span>gradient_accumulation_steps：穷人的大 batch<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+<pre class="lang" data-lang="yaml"><code>batch_size: 1
+gradient_accumulation_steps: 4</code></pre>
+              <p>实际执行过程：</p>
+<pre><code>Step 1: 看第1张图，算梯度，先不更新权重，梯度暂存
+Step 2: 看第2张图，算梯度，累加到暂存的梯度上
+Step 3: 看第3张图，算梯度，继续累加
+Step 4: 看第4张图，算梯度，累加完毕 → 取平均 → 更新一次权重</code></pre>
+              <p>效果和 <code>batch_size=4</code> 完全等价，但每步显存只占 1 张图的量：</p>
+<pre><code>等效 batch size = batch_size × gradient_accumulation_steps</code></pre>
+            </div>
+          </details>
+
+          <details class="block">
+            <summary><span class="b-dot"></span>和 learning_rate 的联动<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p>等效 batch size 变大时，梯度方向更稳定，每步可以走更大的步子，learning_rate 也应相应调大：</p>
+<pre><code>经验规则（Linear Scaling Rule）：batch size 翻倍 → learning_rate 也翻倍
+
+batch_size=1, grad_accum=1  → lr=1e-5
+batch_size=1, grad_accum=4  → lr=4e-5（等效batch=4，lr×4）</code></pre>
+              <p>本项目用 <code>batch_size=2、grad_accum=1</code>，等效 batch size=2，<code>lr=2e-5</code> 是对应的保守值。</p>
+            </div>
+          </details>
+
+          <div class="keypoint">
+            <div class="kp-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>一句话总结</div>
+            <p><code>gradient_accumulation_steps</code> 是用时间换空间，多走几步才更新一次权重，显存不变但等效于更大的 batch size。等效 batch size 变大时 learning_rate 也要跟着调大。</p>
+          </div>
+        </div>
+      </details>
+
+      <details class="qa" open id="q-3-3" data-q="混合精度 bf16">
+        <summary>
+          <span class="q-badge">Q</span>
+          <span class="q-text">mixed_precision: "bf16" 是什么，为什么用 bf16 而不是 fp16？</span>
+          <svg class="q-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="answer">
+          <details class="block" open>
+            <summary><span class="b-dot"></span>混合精度：大部分用 bf16，关键处保留 fp32<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p>默认情况下所有参数和计算都用 fp32（32 位浮点数），每个数占 4 字节。混合精度则是：</p>
+<pre><code>fp32: 1位符号 + 8位指数 + 23位小数   4字节
+bf16: 1位符号 + 8位指数 +  7位小数   2字节
+fp16: 1位符号 + 5位指数 + 10位小数   2字节</code></pre>
+              <p><strong>为什么用 bf16 不用 fp16：</strong> bf16 和 fp32 的指数位数一样（都是 8 位），数值范围相同，梯度不容易上溢/下溢，训练稳定。fp16 只有 5 位指数，数值范围小，大模型训练容易数值崩掉。</p>
+            </div>
+          </details>
+
+          <details class="block">
+            <summary><span class="b-dot"></span>"混合"体现在哪里<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p>不是所有地方都用 bf16，"混合"指的是：</p>
+<pre><code>前向传播、反向传播   → bf16（省显存、计算快）
+权重主副本           → fp32（保留精度，防止累积误差）
+梯度累积             → fp32（精确更新）</code></pre>
+              <p>框架自动处理这个切换，不需要手动干预。</p>
+            </div>
+          </details>
+
+          <details class="block">
+            <summary><span class="b-dot"></span>实际收益<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+<pre><code>显存：模型激活值从 4字节→2字节，省约 30~40%
+速度：A100 对 bf16 有专用 Tensor Core 加速，训练更快</code></pre>
+              <p>对 CogView4-6B 来说，bf16 是标配，几乎没有理由改成 fp32。</p>
+            </div>
+          </details>
+        </div>
+      </details>
+
+      <details class="qa" open id="q-3-4" data-q="A/B 矩阵插入位置">
+        <summary>
+          <span class="q-badge">Q</span>
+          <span class="q-text">LoRA 的 A/B 矩阵插在哪里，为什么只插注意力层，Q/K/V/O 四个全插吗？</span>
+          <svg class="q-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="answer">
+          <details class="block" open>
+            <summary><span class="b-dot"></span>插入位置<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p>本项目配置 <code>target_modules=["to_q", "to_k", "to_v", "to_out.0"]</code>，只插注意力层，FFN 不插：</p>
+<pre><code>每个 TransformerBlock（共30层）:
+  ├── Attention
+  │     ├── to_q     ← 插入 ✓
+  │     ├── to_k     ← 插入 ✓
+  │     ├── to_v     ← 插入 ✓
+  │     └── to_out.0 ← 插入 ✓
+  └── FFN            ← 不插 ✗
+
+总计：30层 × 4个矩阵 = 120 对独立的 A/B</code></pre>
+            </div>
+          </details>
+
+          <details class="block">
+            <summary><span class="b-dot"></span>每个层有自己独立的 A/B，不是共享<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p><code>r</code> 和 <code>alpha</code> 只规定了<strong>结构</strong>（A/B 的形状），每对 A/B 的参数值是独立学习的：</p>
+<pre><code>to_q 第1层  → 自己的 A_q1, B_q1
+to_k 第1层  → 自己的 A_k1, B_k1
+to_v 第1层  → 自己的 A_v1, B_v1
+to_out 第1层 → 自己的 A_o1, B_o1
+...共 120 对，各自学各自的更新方向</code></pre>
+              <p>Q/K/V/O 职责不同，需要的更新方向也不同，独立的 A/B 才能让每个投影按自己的需要学习。</p>
+            </div>
+          </details>
+
+          <details class="block">
+            <summary><span class="b-dot"></span>为什么只插注意力层不插 FFN<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p>注意力层决定图像 patch 之间、图像和文字之间怎么交互，是风格学习的核心。FFN 负责每个 token 独立的特征变换，对风格迁移影响相对小。只插注意力层在保证效果的前提下参数量更少。</p>
+            </div>
+          </details>
+
+          <details class="block">
+            <summary><span class="b-dot"></span>为什么 Q/K/V/O 四个全插<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <div class="tw"><table>
+                <thead><tr><th>配置</th><th>参数量</th><th>适合场景</th></tr></thead>
+                <tbody>
+                  <tr><td>只插 Q/V</td><td>最少</td><td>LLM 轻量适配（原始论文默认）</td></tr>
+                  <tr><td>插 Q/K/V/O</td><td>中等</td><td>生图风格微调（本项目）</td></tr>
+                  <tr><td>插注意力 + FFN</td><td>最多</td><td>复杂内容学习，过拟合风险高</td></tr>
+                </tbody>
+              </table></div>
+              <p>原始 LoRA 论文在 LLM 上发现只插 Q/V 就够用，但生图模型更依赖注意力捕捉空间关系，插全四个表达能力更强，是生图社区的主流做法。没有绝对标准，实际效果需要实验验证。</p>
+            </div>
+          </details>
+
+          <details class="block">
+            <summary><span class="b-dot"></span>A/B 是叠加不是替代<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+<pre><code>推理时：W' = W + (alpha/r) × B×A
+原始 W 始终保留，A/B 只是增量</code></pre>
+              <p>这也是为什么 LoRA 产物很小，不需要保存完整模型。</p>
+            </div>
+          </details>
+        </div>
+      </details>
+
+      <details class="qa" open id="q-3-5" data-q="如何防止过拟合（早停 / dropout）">
+        <summary>
+          <span class="q-badge">Q</span>
+          <span class="q-text">训练过程中没有早停机制和 dropout，如何防止过拟合？</span>
+          <svg class="q-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="answer">
+          <details class="block" open>
+            <summary><span class="b-dot"></span>没有早停<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p>早停需要一个<strong>客观的验证指标</strong>来判断"模型变差了，停止训练"。分类任务可以用 accuracy，但生图任务没有这样的客观指标：验证集只是生图让人看，好不好看是主观判断，代码无法自动决策"现在该停了"。</p>
+              <p>本项目的替代方案是：靠 <code>checkpointing_steps</code> 定期保存 checkpoint，人工对比不同 step 的生成图，手动挑最好的那个 checkpoint，<strong>把早停的判断权交给人</strong>。</p>
+            </div>
+          </details>
+
+          <details class="block">
+            <summary><span class="b-dot"></span>没有 dropout<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p>LoRA 本身就是一种隐式正则化：</p>
+<pre><code>原始权重 W 完全冻结，不会过拟合
+只有 A/B 矩阵在训练，120对 × 参数量极小
+参数量少本身就限制了过拟合能力</code></pre>
+              <p>相比全量微调（60 亿参数全动），LoRA 过拟合风险已大幅降低，额外加 dropout 收益很小。PEFT 的 <code>LoraConfig</code> 支持 <code>lora_dropout</code> 参数，本项目没有配置，默认为 0。</p>
+            </div>
+          </details>
+
+          <details class="block">
+            <summary><span class="b-dot"></span>过拟合实际靠什么控制<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+<pre><code>train_epochs 设小      → 不让模型反复看同一批图太多次
+learning_rate 用小值   → 2e-5 已经很保守，更新幅度小
+数据量足够多           → 数据越多越难过拟合
+人工看验证图           → 发现生成图开始和训练集一模一样时手动停</code></pre>
+            </div>
+          </details>
+        </div>
+      </details>
+
+      <details class="qa" open id="q-3-6" data-q="fit() 训练流程 vs NLP 微调">
+        <summary>
+          <span class="q-badge">Q</span>
+          <span class="q-text">fit() 的完整步骤是什么，和 NLP 微调相比核心区别在哪里？</span>
+          <svg class="q-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="answer">
+          <details class="block" open>
+            <summary><span class="b-dot"></span>整体流程：fit() 的 7 个步骤<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+<pre><code>Step 1  check_setting()                  检查分布式环境、配置合法性
+Step 2  prepare_models()                 加载四个组件：GLM-4、Transformer、VAE、Scheduler
+                                         预先编码所有训练数据，缓存到 .cache/
+Step 3  prepare_dataset()                构建训练集和验证集的 DataLoader
+Step 4  prepare_trainable_parameters()   冻结所有参数，只给 Transformer 注入 A/B
+Step 5  prepare_model()                  用 DDP 包裹 Transformer，支持多卡
+Step 6  prepare_optimizer()              只把 A/B 参数交给 Adam 优化器
+Step 7  train()                          正式训练循环</code></pre>
+            </div>
+          </details>
+
+          <details class="block">
+            <summary><span class="b-dot"></span>Step 4 和 NLP 的区别<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p>NLP 微调通常只有一个模型，整体参与训练。生图有四个组件，但只有 Transformer 的 A/B 在训练。VAE 和 GLM-4 在 Step 2 完成编码后就卸载出 GPU，训练时完全不在场，它们的权重全程冻结。</p>
+            </div>
+          </details>
+
+          <details class="block">
+            <summary><span class="b-dot"></span>Step 7 训练循环：loss 计算方式完全不同<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p>这是和 NLP 最本质的区别。NLP 有明确的人工标注标签，模型预测结果和标签算交叉熵 loss。</p>
+              <p>生图没有人工标注，<strong>标签是自己构造的</strong>：把干净图像和随机噪音线性插值得到加噪图，让 Transformer 预测插值方向，再和真实速度向量算 MSE loss。整个训练过程不需要任何人工标注，只需要图片和对应的文字描述。</p>
+            </div>
+          </details>
+
+          <details class="block">
+            <summary><span class="b-dot"></span>总结对比<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <div class="tw"><table>
+                <thead><tr><th></th><th>NLP 微调</th><th>生图 LoRA 微调</th></tr></thead>
+                <tbody>
+                  <tr><td>参与训练的组件</td><td>整个模型</td><td>只有 Transformer 的 A/B</td></tr>
+                  <tr><td>Loss 标签来源</td><td>人工标注</td><td>自己构造（加噪再预测速度）</td></tr>
+                  <tr><td>验证方式</td><td>算 accuracy</td><td>生图人工看</td></tr>
+                  <tr><td>训练目标</td><td>预测正确类别/token</td><td>预测噪音速度向量</td></tr>
+                </tbody>
+              </table></div>
+            </div>
+          </details>
+        </div>
+      </details>
+
+      <details class="qa" open id="q-3-7" data-q="merge.py 合并权重与推理">
+        <summary>
+          <span class="q-badge">Q</span>
+          <span class="q-text">merge.py 做了什么，推理时如何加载 LoRA？</span>
+          <svg class="q-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="answer">
+          <details class="block" open>
+            <summary><span class="b-dot"></span>merge.py 是格式转换，不是权重合并<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p>训练时 checkpoint 用 PyTorch DCP 格式存储（分布式多卡的碎片文件），推理时用不了，需要先转换：</p>
+<pre class="lang" data-lang="bash"><code>python merge.py \
+  --checkpoint_dir /output/checkpoint-200/ \
+  --output_dir /output/lora_weights/ \
+  --lora</code></pre>
+              <p>输出 <code>adapter_model.safetensors</code>，A/B 的值不变，原模型权重完全没动。</p>
+              <p><strong>注意：</strong><code>low_vram=true</code>（QLoRA）训练时直接保存的就是 <code>adapter_model.safetensors</code>，不需要跑 merge.py。</p>
+            </div>
+          </details>
+
+          <details class="block">
+            <summary><span class="b-dot"></span>推理时动态叠加<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p>不需要提前把 A/B 写进原模型，加载时自动叠加：</p>
+<pre class="lang" data-lang="bash"><code>cogkit inference "your prompt" "THUDM/CogView4-6B" \
+  --lora_model_id_or_path /output/lora_weights/</code></pre>
+              <p>推理时每层自动计算 <code>W' = W + (alpha/r) × B×A</code>，原模型文件永远不被修改。</p>
+            </div>
+          </details>
+
+          <details class="block">
+            <summary><span class="b-dot"></span>完整流程<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+<pre><code>训练  → checkpoint-{step}/（DCP 格式）
+merge.py --lora  → adapter_model.safetensors
+推理  → 加载原模型 + 指定 LoRA 路径 → 动态叠加 → 生图</code></pre>
+            </div>
+          </details>
+        </div>
+      </details>
+    </section>
+
+    <!-- ============ CHAPTER 4 ============ -->
+    <section class="chapter" id="ch-4" data-num="04" data-title="部署与服务">
+      <div class="ch-head">
+        <span class="ch-num">04</span>
+        <h2>部署与服务</h2>
+        <span class="ch-line"></span>
+      </div>
+
+      <details class="qa" open id="q-4-1" data-q="封装服务 / 为何不用 vLLM·Ollama">
+        <summary>
+          <span class="q-badge">Q</span>
+          <span class="q-text">训练好的模型如何封装成服务对外提供接口，为什么不能用 vLLM 或 Ollama？</span>
+          <svg class="q-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="answer">
+          <details class="block" open>
+            <summary><span class="b-dot"></span>为什么不能用 vLLM 或 Ollama<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p>vLLM 和 Ollama 都是专为 <strong>LLM 文字生成</strong>设计的推理框架，核心优化针对自回归 token 生成。CogView4 是扩散模型，推理是 20 步去噪循环，完全不是自回归生成，两者都不支持。</p>
+            </div>
+          </details>
+
+          <details class="block" open>
+            <summary><span class="b-dot"></span>项目自带 FastAPI 服务：三个文件串成完整链路<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p><strong>.env</strong> 配置模型路径：</p>
+<pre class="lang" data-lang="env"><code>COGVIEW4_PATH="/path/to/CogView4-6B"
+LORA_DIR="/path/to/adapter_model.safetensors"</code></pre>
+              <p><strong>settings.py</strong> 自动读取 .env：通过 <code>pydantic_settings</code> 把 .env 变量映射到配置类，不需要手动 <code>os.getenv()</code>。</p>
+              <p><strong>launch.py</strong> 启动服务：<code>cogkit launch</code> 本质是调用 <code>fastapi_cli</code> 启动 <code>application.py</code>，等价于 <code>fastapi run application.py</code>。</p>
+              <p>启动时的完整链路：</p>
+<pre><code>cogkit launch --host 0.0.0.0 --port 8000
+  ↓ 读取 .env，初始化 ImageGenerationService
+  ↓ load_pipeline() 把模型加载进 GPU 常驻
+  ↓ FastAPI 注册 /v1 路由，等待请求</code></pre>
+            </div>
+          </details>
+
+          <details class="block">
+            <summary><span class="b-dot"></span>对外暴露的关键点<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p><code>--host 0.0.0.0</code> 监听所有网卡，外部才能访问（<code>127.0.0.1</code> 只有本机能访问）。还需要在云服务器<strong>安全组</strong>开放对应端口。生产环境建议加一层 Nginx 反向代理，统一走 80/443 端口，可附加 SSL、限流、鉴权。</p>
+<pre><code>业务方 → Nginx（80端口）→ localhost:8000（cogkit服务）</code></pre>
+            </div>
+          </details>
+        </div>
+      </details>
+    </section>
+
+    <!-- ============ CHAPTER 5 ============ -->
+    <section class="chapter" id="ch-5" data-num="05" data-title="高频问答">
+      <div class="ch-head">
+        <span class="ch-num">05</span>
+        <h2>高频问答</h2>
+        <span class="ch-line"></span>
+      </div>
+
+      <details class="qa" open id="q-5-1" data-q="如何判断训练效果 / 过拟合">
+        <summary>
+          <span class="q-badge">Q</span>
+          <span class="q-text">这个 LoRA 风格微调模型，如何判断训练效果？过拟合怎么判断？看什么参数？</span>
+          <svg class="q-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="answer">
+
+          <h4>判断训练效果</h4>
+          <ol class="ans-list">
+            <li><strong>看训练 loss 趋势</strong> —— 只看它平稳下降、没飞高或 NaN，确认训练没崩；但 loss 低不等于图好看，它只是稳定性指标。</li>
+            <li><strong>主要靠生图</strong> —— 每隔若干步用<strong>固定 prompt + 固定 seed</strong> 生图，对比不同 checkpoint，看风格学到没、有没有伪影、符不符合描述。</li>
+            <li><strong>量化补充</strong> —— 用 CLIP Score 看图文对齐；FID 不用，我们才 50–60 张，样本太少算不准。</li>
+          </ol>
+
+          <h4>判断过拟合</h4>
+          <ol class="ans-list">
+            <li><strong>复刻训练集</strong> —— 相近 prompt 吐出几乎一样的训练图。</li>
+            <li><strong>多样性崩塌</strong> —— 换 prompt、换 seed 输出却雷同。</li>
+            <li><strong>prompt 失灵</strong> —— 不管写什么都只生成训练过的内容。</li>
+            <li><strong>方法</strong> —— 训练集 prompt 和全新 prompt 各生一组，前者越来越好、后者越来越差就是过拟合，挑下滑之前的 checkpoint。</li>
+          </ol>
+
+          <details class="block">
+            <summary><span class="b-dot"></span>追问：CLIP Score 用什么模型算？<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <p>用 OpenAI 的 CLIP <strong>ViT-B/32</strong>，把图过图像编码器、prompt 过文本编码器，算两个向量的<strong>余弦相似度</strong>就是得分。两种实现：</p>
+              <ol class="ans-list">
+                <li>最省事用 <code>torchmetrics</code> 的 <code>CLIPScore</code>，传图和文本直接出分，默认就是 OpenAI 的 CLIP ViT-B/32。</li>
+                <li>也可以直接用 HuggingFace 的 <code>openai/clip-vit-base-patch32</code> 自己取 embedding 算余弦。</li>
+              </ol>
+            </div>
+          </details>
+
+          <div class="keypoint">
+            <div class="kp-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>看什么参数</div>
+            <p>训练 loss（看稳定性）、CLIP Score（看对齐）。但核心结论是：生图模型没有单一客观指标，主判断还是固定 prompt+seed 的人工对比。</p>
+          </div>
+        </div>
+      </details>
+
+      <details class="qa" open id="q-5-2" data-q="用什么显卡 / 为什么租它">
+        <summary>
+          <span class="q-badge">Q</span>
+          <span class="q-text">这次微调用的什么显卡？什么型号？为什么租这张卡？</span>
+          <svg class="q-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="answer">
+          <p class="lead">单卡 <strong>NVIDIA RTX 4090（24GB）</strong>。</p>
+
+          <h4>为什么选它</h4>
+          <ol class="ans-list">
+            <li><strong>不需要 A100</strong> —— 全量微调要存 6B 参数的梯度 + Adam 状态，显存 80GB+、得 8 卡 A100；LoRA 把可训练参数压到百万级，单卡就够，没必要上 A100。</li>
+            <li><strong>24GB 刚好够用</strong> —— 这个 LoRA 微调（bf16、batch=2）峰值显存估算约 20–22GB，4090 的 24GB 装得下还留有余量（构成见下）。</li>
+          </ol>
+
+          <details class="block">
+            <summary><span class="b-dot"></span>显存构成估算（bf16 / batch=2，粗算）<svg class="b-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></summary>
+            <div class="b-body">
+              <div class="tw"><table>
+                <thead><tr><th>构成项</th><th>大致占用</th><th>说明</th></tr></thead>
+                <tbody>
+                  <tr><td>基础模型权重（冻结）</td><td>~12 GB</td><td>6B × bf16 2 字节；常驻显存，但<strong>不存梯度/优化器状态</strong></td></tr>
+                  <tr><td>LoRA 参数 + 梯度 + Adam 状态</td><td>&lt; 0.5 GB</td><td>只训百万级 A/B，可忽略</td></tr>
+                  <tr><td>激活值</td><td>~4–6 GB</td><td>batch=2 是浮动大头，比 batch=1 翻倍</td></tr>
+                  <tr><td>VAE / 文本编码器</td><td>训练循环不占</td><td>预编码进 .cache 后即卸载</td></tr>
+                  <tr><td><strong>合计（加碎片/预留）</strong></td><td><strong>峰值 ~20–22 GB</strong></td><td>4090 24GB 装得下</td></tr>
+                </tbody>
+              </table></div>
+              <p>关键：基础模型虽 12GB 常驻，但它<strong>冻结、不存梯度和 Adam 状态</strong>，真正吃显存的"梯度 + 优化器状态"只落在百万级 A/B 上 —— 这就是全量要 80GB+、LoRA 只要 ~20GB 的根本原因。</p>
+            </div>
+          </details>
+
+          <div class="keypoint">
+            <div class="kp-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>一句话总结</div>
+            <p>LoRA 让基础模型冻结、不存梯度和优化器状态，显存需求从全量的 80GB+ 压到单卡 ~20GB，所以选 24GB 的 RTX 4090 单卡就够，没必要上 A100 —— 按需选型、控制成本。</p>
+          </div>
+        </div>
+      </details>
+
+      <details class="qa" open id="q-5-3" data-q="训练步数 / 验证频率 / checkpoint">
+        <summary>
+          <span class="q-badge">Q</span>
+          <span class="q-text">60 张图怎么分训练/验证集？validation_steps、总步数、checkpoint 大概多少？</span>
+          <svg class="q-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="answer">
+          <p class="lead">60 张全进训练集；验证集是单独写的一组 prompt（只有文字、没有图），所以不做 8:2 划分。</p>
+
+          <ol class="ans-list">
+            <li><strong>每 epoch 步数</strong> —— 60 ÷（batch 2 × grad_accum 1）= 30 步/epoch。</li>
+            <li><strong>总步数</strong> —— train_epochs≈15，30 × 15 ≈ 450 步。</li>
+            <li><strong>validation_steps</strong> —— 50 步生图验证一次，全程约 9 次，够挑最优 checkpoint 又不拖慢训练。</li>
+            <li><strong>checkpointing_steps</strong> —— 设得和验证一致（50 步），每次生图都有对应 checkpoint 可挑。</li>
+            <li><strong>checkpoint 存的是什么</strong> —— 只有 LoRA 的 120 对 A/B 矩阵，原模型冻结不存，所以文件只有几十 MB。</li>
+          </ol>
+
+          <p style="font-size:13px;color:var(--muted);margin-top:4px;">数值按 batch=2、60 张、约 15 epoch 估算，具体以你的 config / 训练日志为准。</p>
+        </div>
+      </details>
+
+      <details class="qa" open id="q-5-4" data-q="QKVO 里的 O 是什么 / 为什么注入">
+        <summary>
+          <span class="q-badge">Q</span>
+          <span class="q-text">LoRA 注入 Q/K/V/O，O 是什么？只注 QKV 不也是在调参数吗，注入 O 有意义吗？</span>
+          <svg class="q-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="answer">
+          <p class="lead">O 是注意力的<strong>输出投影矩阵 W_O</strong>（代码里的 <code>to_out.0</code>）—— QKV 算完注意力后还要过它才是真正的输出。</p>
+<pre><code>attn   = softmax(Q·Kᵀ / √d) · V   ← QKV：算注意力、聚合信息
+output = attn · W_O               ← O：把聚合结果加工后写回主干</code></pre>
+
+          <ol class="ans-list">
+            <li><strong>QKV 和 O 分工不同</strong> —— QKV 决定"关注哪里、聚合什么"，O 决定"聚合到的信息怎么加工后输出"，是四个地位平等、各自独立的线性层。</li>
+            <li><strong>只注 QKV 也能调</strong> —— 但只覆盖了"算注意力"这半段，漏掉了"输出加工"这一层，少一个调整维度。</li>
+            <li><strong>注入 O 有意义</strong> —— 加上它，LoRA 就覆盖注意力的完整数据流（看什么 + 怎么输出）；生图更依赖注意力捕捉空间关系，O 对最终特征塑造影响不小，表达力更强。</li>
+          </ol>
+
+          <div class="keypoint">
+            <div class="kp-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>一句话总结</div>
+            <p>O 是注意力的输出投影，QKV 算完还要过它才输出。只注 QKV 只覆盖"算注意力"半段；把 O 也注入就覆盖了完整数据流，对生图风格微调表达力更强，是社区主流做法。</p>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <div class="footer">LORA · COGVIEW4-6B · 面试问答笔记</div>
+  </div>
+</div>
+
+<script>
+  // ---- build TOC from sections ----
+  const toc = document.getElementById('toc');
+  const chapters = [...document.querySelectorAll('.chapter')];
+  chapters.forEach((ch,i)=>{
+    const num = ch.dataset.num, title = ch.dataset.title;
+    const qas = [...ch.querySelectorAll('.qa')];
+    const group = document.createElement('div');
+    group.className = 'toc-group' + (i===0 ? ' open':'');
+    group.innerHTML = `
+      <button class="toc-chapter" data-target="${ch.id}">
+        <span class="num">${num}</span>
+        <span class="label">${title}</span>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+      <ul class="toc-list">
+        ${qas.map(q=>`<li><a href="#${q.id}" data-id="${q.id}">${q.dataset.q}</a></li>`).join('')}
+      </ul>`;
+    toc.appendChild(group);
+  });
+
+  // chapter expand/collapse in sidebar
+  toc.querySelectorAll('.toc-chapter').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      btn.parentElement.classList.toggle('open');
+    });
+  });
+
+  // click a question link -> open it & scroll
+  toc.querySelectorAll('.toc-list a').forEach(a=>{
+    a.addEventListener('click',e=>{
+      const id = a.dataset.id;
+      const el = document.getElementById(id);
+      if(el && !el.open) el.open = true;
+      if(window.innerWidth<=980) closeNav();
+      setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'start'}),60);
+      e.preventDefault();
+    });
+  });
+
+  // ---- scrollspy ----
+  const links = [...toc.querySelectorAll('.toc-list a')];
+  const targets = links.map(a=>document.getElementById(a.dataset.id));
+  const crumb = document.getElementById('crumb');
+  function spy(){
+    let idx = 0;
+    const y = window.scrollY + 120;
+    targets.forEach((t,i)=>{ if(t.offsetTop <= y) idx = i; });
+    links.forEach(l=>l.classList.remove('active'));
+    if(links[idx]){
+      links[idx].classList.add('active');
+      // open the owning chapter group, update crumb
+      const grp = links[idx].closest('.toc-group');
+      const ch = targets[idx].closest('.chapter');
+      crumb.innerHTML = `<b>${ch.dataset.num}</b> / ${ch.dataset.title}`;
+    }
+  }
+  let ticking=false;
+  window.addEventListener('scroll',()=>{
+    if(!ticking){requestAnimationFrame(()=>{spy();ticking=false;});ticking=true;}
+  });
+  spy();
+
+  // ---- expand / collapse all ----
+  const toggleAll = document.getElementById('toggleAll');
+  let allOpen = true;
+  function setAll(open){
+    document.querySelectorAll('.qa, .block').forEach(d=>d.open=open);
+    allOpen = open;
+    toggleAll.querySelector('.lbl').textContent = open ? '全部折叠' : '全部展开';
+    toggleAll.querySelector('polyline:first-child').setAttribute('points', open?'7 11 12 6 17 11':'7 13 12 18 17 13');
+    toggleAll.querySelector('polyline:last-child').setAttribute('points', open?'7 18 12 13 17 18':'7 6 12 11 17 6');
+  }
+  toggleAll.addEventListener('click',()=>{ quizOff(); setAll(!allOpen); });
+  setAll(true);
+
+  // ---- quiz mode: collapse only Q&A (answers hidden) ----
+  const quizBtn = document.getElementById('quizBtn');
+  let quizMode = false;
+  function quizOff(){ if(quizMode){quizMode=false;quizBtn.classList.remove('on');} }
+  quizBtn.addEventListener('click',()=>{
+    quizMode = !quizMode;
+    quizBtn.classList.toggle('on',quizMode);
+    if(quizMode){
+      document.querySelectorAll('.qa').forEach(d=>d.open=false);
+    } else {
+      document.querySelectorAll('.qa').forEach(d=>d.open=true);
+    }
+  });
+
+  // ---- sidebar show / hide ----
+  const body = document.body;
+  const menuBtn = document.getElementById('menuBtn');
+  const collapseBtn = document.getElementById('collapseBtn');
+  const overlay = document.getElementById('overlay');
+  const isMobile = ()=>window.innerWidth<=980;
+  function closeNav(){ body.classList.remove('nav-open'); }
+
+  // top-bar button: on desktop reveals the sidebar; on mobile opens the drawer
+  menuBtn.addEventListener('click',()=>{
+    if(isMobile()) body.classList.toggle('nav-open');
+    else body.classList.remove('collapsed');
+  });
+  // in-sidebar button: on desktop collapses; on mobile closes the drawer
+  collapseBtn.addEventListener('click',()=>{
+    if(isMobile()) closeNav();
+    else body.classList.add('collapsed');
+  });
+  overlay.addEventListener('click',closeNav);
+  // tidy state when crossing the breakpoint
+  window.addEventListener('resize',()=>{ if(isMobile()) body.classList.remove('collapsed'); else closeNav(); });
+</script>
+</body>
+</html>

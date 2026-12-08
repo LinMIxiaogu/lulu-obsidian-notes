@@ -1,72 +1,113 @@
 {
   "main": {
-    "id": "e71f130b25867f82",
+    "id": "9200b5f80bd70d4b",
     "type": "split",
     "children": [
       {
-        "id": "93bf03f0db6408be",
+        "id": "aaf57fc69b8c47b2",
         "type": "tabs",
         "children": [
           {
-            "id": "a5a8193edc2364c8",
+            "id": "6cc1485016d5736c",
             "type": "leaf",
             "state": {
-              "type": "split-diff-view",
+              "type": "markdown",
               "state": {
-                "aFile": ".obsidian/workspace.json",
-                "bFile": ".obsidian/workspace.json",
-                "aRef": ""
+                "file": "项目/行程规划/行程规划Agent.md",
+                "mode": "preview",
+                "source": false,
+                "backlinks": true,
+                "backlinkOpts": {
+                  "collapseAll": false,
+                  "extraContext": false,
+                  "sortOrder": "alphabetical",
+                  "showSearch": false,
+                  "searchQuery": "",
+                  "backlinkCollapsed": false,
+                  "unlinkedCollapsed": true
+                }
               },
-              "icon": "diff",
-              "title": "Diff: workspace.json  (Working Tree)"
+              "icon": "lucide-file",
+              "title": "行程规划Agent"
             }
           },
           {
-            "id": "fd70de173d5c9dd2",
+            "id": "1e5a0e9758398745",
+            "type": "leaf",
+            "pinned": true,
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "项目/模型训练、微调/bert意图识别/BERT意图识别-面试准备.md",
+                "mode": "source",
+                "source": false,
+                "backlinks": true,
+                "backlinkOpts": {
+                  "collapseAll": false,
+                  "extraContext": false,
+                  "sortOrder": "alphabetical",
+                  "showSearch": false,
+                  "searchQuery": "",
+                  "backlinkCollapsed": false,
+                  "unlinkedCollapsed": true
+                }
+              },
+              "pinned": true,
+              "icon": "lucide-file",
+              "title": "BERT意图识别-面试准备"
+            }
+          },
+          {
+            "id": "71863b367cdcf9ba",
             "type": "leaf",
             "state": {
-              "type": "pdf",
+              "type": "markdown",
               "state": {
-                "file": "简历/个人简历.pdf"
+                "file": "AI账号购买/gemini咸鱼购买一年.md",
+                "mode": "source",
+                "source": false,
+                "backlinks": false
               },
-              "icon": "lucide-file-text",
-              "title": "个人简历"
+              "icon": "lucide-file",
+              "title": "gemini咸鱼购买一年"
             }
           }
         ],
-        "currentTab": 1
+        "currentTab": 2
       }
     ],
     "direction": "vertical"
   },
   "left": {
-    "id": "5b3a171bbd86f6d2",
+    "id": "406835eb969b8073",
     "type": "split",
     "children": [
       {
-        "id": "10533d420e22e45d",
+        "id": "28a370ec205c65b4",
         "type": "tabs",
         "children": [
           {
-            "id": "67f910b07907ac17",
+            "id": "388d4c79289d1199",
             "type": "leaf",
             "state": {
               "type": "file-explorer",
               "state": {
                 "sortOrder": "alphabetical",
-                "autoReveal": true
+                "autoReveal": false,
+                "showSearch": false,
+                "searchQuery": ""
               },
               "icon": "lucide-folder-closed",
-              "title": "文件列表"
+              "title": "Files"
             }
           },
           {
-            "id": "891bbb681b7cba39",
+            "id": "1681bdc26754afc0",
             "type": "leaf",
             "state": {
               "type": "search",
               "state": {
-                "query": "",
+                "query": "酒店比价",
                 "matchingCase": false,
                 "explainSearch": false,
                 "collapseAll": false,
@@ -78,7 +119,7 @@
             }
           },
           {
-            "id": "fcaf20f2961d28be",
+            "id": "8fe0e63bcd6084e7",
             "type": "leaf",
             "state": {
               "type": "bookmarks",
@@ -91,32 +132,51 @@
       }
     ],
     "direction": "horizontal",
-    "width": 200
+    "width": 275.7499351501465
   },
   "right": {
-    "id": "5c9bf151e9696823",
+    "id": "56551ff07d0abcbf",
     "type": "split",
     "children": [
       {
-        "id": "67ae9051ea3a3a11",
+        "id": "b2f0755cb6e53405",
         "type": "tabs",
         "children": [
           {
-            "id": "c0728fb23eca765f",
+            "id": "0c67c5eee8f331a6",
+            "type": "leaf",
+            "state": {
+              "type": "backlink",
+              "state": {
+                "file": "模型训练、微调/bert意图识别/意图识别sft.md",
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical",
+                "showSearch": false,
+                "searchQuery": "",
+                "backlinkCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-coming-in",
+              "title": "反向链接"
+            }
+          },
+          {
+            "id": "e099b513423826e3",
             "type": "leaf",
             "state": {
               "type": "outgoing-link",
               "state": {
-                "file": "LLM学习/01_LLM基础原理.md",
+                "file": "模型训练、微调/bert意图识别/意图识别sft.md",
                 "linksCollapsed": false,
                 "unlinkedCollapsed": true
               },
               "icon": "links-going-out",
-              "title": "01_LLM基础原理 的出链列表"
+              "title": "出链"
             }
           },
           {
-            "id": "dbf920fae16220dc",
+            "id": "b7026371529e4b41",
             "type": "leaf",
             "state": {
               "type": "tag",
@@ -131,7 +191,7 @@
             }
           },
           {
-            "id": "4b054e737b3e807c",
+            "id": "a34c62f2ca0ab3a7",
             "type": "leaf",
             "state": {
               "type": "all-properties",
@@ -145,122 +205,90 @@
             }
           },
           {
-            "id": "793c6dab69101007",
+            "id": "dbcd889ebf77b68d",
             "type": "leaf",
             "state": {
               "type": "outline",
               "state": {
-                "file": "简历/个人简历.pdf",
+                "file": "算法/JAVA中算法外高频手撕/生产者消费者.md",
                 "followCursor": false,
                 "showSearch": false,
                 "searchQuery": ""
               },
               "icon": "lucide-list",
-              "title": "个人简历 的大纲"
-            }
-          },
-          {
-            "id": "1e8854edc559b081",
-            "type": "leaf",
-            "state": {
-              "type": "backlink",
-              "state": {
-                "file": "高频考点/AI Agent-03.md",
-                "collapseAll": false,
-                "extraContext": false,
-                "sortOrder": "alphabetical",
-                "showSearch": false,
-                "searchQuery": "",
-                "backlinkCollapsed": false,
-                "unlinkedCollapsed": true
-              },
-              "icon": "links-coming-in",
-              "title": "AI Agent-03 的反向链接列表"
-            }
-          },
-          {
-            "id": "d0ae1eb5710585d5",
-            "type": "leaf",
-            "state": {
-              "type": "git-view",
-              "state": {},
-              "icon": "git-pull-request",
-              "title": "Source Control"
+              "title": "大纲"
             }
           }
         ],
-        "currentTab": 5
+        "currentTab": 4
       }
     ],
     "direction": "horizontal",
-    "width": 308.5
+    "width": 300,
+    "collapsed": true
   },
   "left-ribbon": {
     "hiddenItems": {
-      "switcher:打开快速切换": false,
-      "graph:查看关系图谱": false,
-      "canvas:新建白板": false,
-      "daily-notes:打开/创建今天的日记": false,
-      "templates:插入模板": false,
-      "command-palette:打开命令面板": false,
-      "bases:新建数据库": false,
+      "switcher:Open quick switcher": false,
+      "graph:Open graph view": false,
+      "canvas:Create new canvas": false,
+      "daily-notes:Open today's daily note": false,
+      "templates:Insert template": false,
+      "command-palette:Open command palette": false,
+      "bases:Create new base": false,
       "obsidian-git:Open Git source control": false,
-      "obsidian-excalidraw-plugin:New drawing": false
+      "obsidian-excalidraw-plugin:New drawing": false,
+      "obsidian-tts:Text to Speech": false,
+      "realclaudian:Open Claudian": false
     }
   },
-  "active": "fd70de173d5c9dd2",
+  "active": "71863b367cdcf9ba",
   "lastOpenFiles": [
-    "简历/我的简历 (2).pdf",
-    "简历/个人简历.pdf",
-    "conflict-files-obsidian-git.md",
-    "未命名.md",
-    "算法/刷题记录leetcode100-round2.md",
-    "简历/个人简历.docx",
-    "高频考点/AI Agent-01.md",
-    "高频考点/目录索引.md",
-    "高频考点/AI Agent-02.md",
-    "LLM学习/02_Prompt工程.md",
-    "LLM学习/01_LLM基础原理.md",
-    "高频考点/问题索引.md",
-    "高频考点/大模型基础-01.md",
-    "高频考点/酒店比价助手-面试模拟.md",
-    "项目/tomo酒店比价-GUI Agent/项目细节.md",
-    "项目/tomo酒店比价-GUI Agent/项目描述.md",
-    "高频考点/AI Agent-04.md",
-    "简历",
-    "高频考点/AI Agent-03.md",
-    "高频考点",
-    "AI账号购买/gemini咸鱼购买一年.md",
     "算法/JAVA中算法外高频手撕/生产者消费者.md",
-    "算法/JAVA中算法外高频手撕/多线程打印.md",
-    "算法/JAVA中算法外高频手撕/单例模式.md",
-    "算法/JAVA中算法外高频手撕",
-    "模型训练、微调/bert意图识别/bad-case.txt",
-    "模型训练、微调/bert意图识别/bad-case.md",
-    "模型训练、微调/bert意图识别/bad-case 1.txt",
-    "工作零散/附件、images/Pasted image 20260420203046.png",
-    "工作零散/MCP/MCP核心原理.md",
-    "工作零散/MCP/MCP服务封装公司机票接口.md",
-    "工作零散/附件、images",
-    "工作零散/一键登录-服务接入.md",
-    "工作零散/MCP",
+    "项目/模型训练、微调/bert意图识别/BERT意图识别-面试准备.md",
+    "项目/行程规划/行程规划Agent.md",
+    "项目/MCP-miclaw接入（工作零碎）/MCP核心原理.md",
+    "项目/tomo酒店比价-GUI Agent/TOMO-GUI agent自动化操作（移动端）.md",
+    "项目/tomo酒店比价-GUI Agent/暂停技术流转图.md",
+    "项目/tomo酒店比价-GUI Agent/项目细节.md",
+    "项目/tomo酒店比价-GUI Agent/流程架构图.md",
+    "项目/tomo酒店比价-GUI Agent/技术架构图.md",
+    "项目/tomo酒店比价-GUI Agent/豆包手机助手功能及影响分析( 来源：cg老板发言).md",
+    "AI/记忆系统+RAG/AI智能体分层记忆.md",
+    "AI/记忆系统+RAG/mem0 -长期记忆.md",
     "openclaw、Hermes/Hermes skills自进化/DSPy、GEPA、Hermes Agent 三层链路分析.md",
-    "claude code/learn-claude-code/s12-worktree-task-isolation.md",
-    "AI/附件/Pasted image 20260420202005.png",
-    "AI/附件/Pasted image 20260420201307.png",
-    "AI/附件/Pasted image 20260420194827.png",
-    "AI/附件/Pasted image 20260420194341.png",
-    "AI/附件/Pasted image 20260420194309.png",
+    "项目/专辑封面生成/专辑封面生成.md",
+    "项目/专辑封面生成/线上生图流程-A.png",
+    "Harness-待补充.md",
+    "kvm-k8s-docker关系-待补充.md",
+    "steam游戏账号.md",
+    "项目/一键登录-服务接入.md",
+    "项目/images/Pasted image 20260420203046.png",
     "项目/images/Pasted image 20260406141306.png",
-    "未命名.canvas",
-    "数据库/images/Pasted image 20260406132054.png",
-    "LLM学习/svg/10_q7_demo_to_prod.svg",
-    "LLM学习/svg/10_q6_agent_platform.svg",
-    "未命名 4.canvas",
-    "未命名 1.canvas",
-    "未命名 3.canvas",
-    "未命名 2.canvas",
-    "tomo酒店比价-GUI Agent/未命名.canvas",
-    "test.md.canvas"
+    "项目/images/Pasted image 20260819103254.png",
+    "MoE-混合专家模型-待补充.md",
+    "openSpec vs superPowers-待补充.md",
+    "VLA/学习路线.md",
+    "VLA/扩散模型和DiT.md",
+    "算法/JAVA中算法外高频手撕/死锁.md",
+    "算法/JAVA中算法外高频手撕/多线程打印.md",
+    "高频考点/面试题重构版/00A-AI基础概念与核心图解.md",
+    "高频考点/面试题重构版/assets/生产级Agent运行架构-GPT-Image.png",
+    "高频考点/面试记录/阿里国际客服AI应用工程师_2026-08-20/阿里国际客服AI应用工程师_2026-08-20_逐题评估_对照简历.md",
+    "高频考点/科目四/附件/图片事实模型已取得URL.png",
+    "项目/tomo酒店比价-GUI Agent/tomo酒店比价-产品演示.mp4",
+    "项目/tomo酒店比价-GUI Agent/小米配置录屏.mp4",
+    "项目/tomo酒店比价-GUI Agent/转正答辩-qunar-1118 -.pdf",
+    "项目/tomo酒店比价-GUI Agent/tomo酒店比价-产品演示-原速备份.mp4",
+    "项目/tomo酒店比价-GUI Agent/转正答辩-汤璐璐-1118 - .pptx",
+    "AI/minGPT.pdf",
+    "AI/记忆系统+RAG/Agent 记忆完整讲解.html",
+    "AI/记忆系统+RAG/RAG 完整讲解.版式调整前备份-20260907.html",
+    "AI/记忆系统+RAG/RAG 完整讲解.修改前备份-20260907.html",
+    "Agent面试复习/整理记录",
+    "高频考点/tmp/pdfs/resume-check-2.png",
+    "高频考点/tmp/pdfs/resume-check-1.png",
+    "高频考点/tmp/rag-ann-update/mobile-detail.png",
+    "高频考点/tmp/rag-ann-update/desktop-detail.png"
   ]
 }

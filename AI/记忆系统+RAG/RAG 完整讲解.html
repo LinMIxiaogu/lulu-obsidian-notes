@@ -356,6 +356,39 @@
     letter-spacing: 0.1em;
     margin-top: 80px;
   }
+
+  /* ── Responsive ── */
+  @media (max-width: 760px) {
+    header { padding: 44px 0 36px; }
+    .container,
+    .page-layout { padding-left: 18px; padding-right: 18px; }
+    .page-layout { display: block; }
+    nav.toc { display: none; }
+    .main-content { width: 100%; }
+    section { margin: 52px 0; }
+    .diagram-wrap { padding: 16px; }
+    summary { padding: 14px 16px; }
+    .qa-body { padding: 14px 16px 16px; }
+  }
+
+  /* Three revised chapters: reuse the existing diagram/card/QA vocabulary. */
+  .rag-revised > p { max-width: 48em; }
+  .rag-revised .tag-grid:has(> .tag-card:nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rag-revised .tag-card p { font-size: 14px; }
+  .rag-revised .tag-card .tag-name { font-size: 13px; }
+  .rag-revised .diagram-label { font-size: 12px; letter-spacing: .06em; }
+  .rag-revised .rag-figure { display: block; min-width: 580px; }
+  .rag-revised .rag-deep summary { font-size: 14px; }
+  .rag-revised .rag-deep summary::before { content: '+'; }
+  .rag-revised .rag-deep details[open] summary::before { content: '−'; }
+  .rag-revised .qa-body .diagram-wrap { margin: 16px 0; }
+  .rag-revised .qa-body p:last-child { margin-bottom: 0; }
+  .rag-revised a { color: var(--teal); text-underline-offset: 3px; }
+  @media(max-width: 600px) {
+    .rag-revised .diagram-wrap { padding: 16px; }
+    .rag-revised .tag-grid, .rag-revised .tag-grid:has(> .tag-card:nth-child(4):last-child) { grid-template-columns: 1fr; }
+    .rag-revised .diagram-wrap::after { content: "图解可左右滑动"; display: block; position: sticky; left: 0; font-size: 12px; color: var(--text3); margin-top: 10px; }
+  }
 </style>
 </head>
 <body>
@@ -364,7 +397,7 @@
   <div class="container">
     <p class="eyebrow">面试 · 技术讲解</p>
     <h1>RAG <span>完整讲解</span></h1>
-    <p class="subtitle">从 Naive RAG 到 Advanced RAG，再到向量数据库选型</p>
+    <p class="subtitle">从 Naive RAG 到 Advanced RAG，贯通知识库更新、向量索引与数据库选型</p>
   </div>
 </header>
 
@@ -380,8 +413,10 @@
       <li><a href="#routing">五、查询路由<span class="toc-star">★</span></a></li>
       <li><a href="#post">六、后处理优化</a></li>
       <li><a href="#crag">七、Corrective RAG<span class="toc-star">★</span></a></li>
-      <li><a href="#vectordb">八、向量数据库选型</a></li>
-      <li><a href="#interview">九、面试高频问题</a></li>
+      <li><a href="#updates">八、文档更新与同步</a></li>
+      <li><a href="#indexes">九、HNSW / IVF / PQ</a></li>
+      <li><a href="#vectordb">十、向量数据库选型</a></li>
+      <li><a href="#interview">十一、面试高频问题</a></li>
     </ol>
   </nav>
 
@@ -900,116 +935,74 @@
   </section>
 
   <!-- ════════════════════════════════════════ -->
-  <section id="vectordb">
-    <p class="section-num">// 08</p>
-    <h2>向量数据库选型</h2>
-    <p>核心选型维度：数据规模、是否需要 Hybrid Search、运维能力、是否要与关系型数据混合查询。</p>
 
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>数据库</th>
-            <th>Hybrid Search</th>
-            <th>规模上限</th>
-            <th>运维难度</th>
-            <th>适用场景</th>
-            <th>推荐度</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>Qdrant</strong><br><span style="font-size:11px;color:var(--text3)">Rust 实现</span></td>
-            <td class="yes">✓ 原生支持</td>
-            <td>亿级</td>
-            <td class="yes">低</td>
-            <td>生产级 RAG</td>
-            <td><span class="badge rec">首选</span></td>
-          </tr>
-          <tr>
-            <td><strong>Weaviate</strong><br><span style="font-size:11px;color:var(--text3)">多模态友好</span></td>
-            <td class="yes">✓ 内置 BM25</td>
-            <td>亿级</td>
-            <td>中</td>
-            <td>多模态 / 图文混合</td>
-            <td><span class="badge rec">推荐</span></td>
-          </tr>
-          <tr>
-            <td><strong>Milvus</strong><br><span style="font-size:11px;color:var(--text3)">分布式架构</span></td>
-            <td class="yes">✓ 支持</td>
-            <td class="yes">十亿级+</td>
-            <td class="no">高</td>
-            <td>超大规模离线场景</td>
-            <td><span class="badge warn">大厂</span></td>
-          </tr>
-          <tr>
-            <td><strong>pgvector</strong><br><span style="font-size:11px;color:var(--text3)">PG 扩展</span></td>
-            <td class="mid">部分支持</td>
-            <td>千万级</td>
-            <td class="yes">极低</td>
-            <td>已有 PostgreSQL 栈</td>
-            <td><span class="badge rec">推荐</span></td>
-          </tr>
-          <tr>
-            <td><strong>Chroma</strong><br><span style="font-size:11px;color:var(--text3)">Python 原生</span></td>
-            <td class="no">不支持</td>
-            <td>百万级</td>
-            <td class="yes">极低</td>
-            <td>Demo / 快速原型</td>
-            <td><span class="badge warn">原型</span></td>
-          </tr>
-          <tr>
-            <td><strong>Pinecone</strong><br><span style="font-size:11px;color:var(--text3)">全托管 SaaS</span></td>
-            <td class="yes">✓ 支持</td>
-            <td>亿级</td>
-            <td class="yes">零运维</td>
-            <td>快速上线 SaaS 产品</td>
-            <td><span class="badge warn">付费</span></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><marker id="rag-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#8a8278" stroke-width="1.5"/></marker></defs></svg>
+<section id="updates" class="rag-revised"><p class="section-num">// 08 ★ 面试高频</p><h2>文档更新后，知识库如何同步？</h2><p>关键不只是重新生成向量，还要让<strong>新内容及时可查、旧内容及时失效</strong>。</p><div class="diagram-wrap"><div class="diagram-label">Incremental Update · 增量构建与版本发布</div><svg class="dsvg rag-figure" role="img" aria-label="四步增量更新流程，以及 v1 与 v2 在发布点前后的服务状态" width="100%" viewBox="0 0 720 265" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="12" width="155" height="65" rx="6" fill="#1a7a6a" fill-opacity=".055" stroke="#1a7a6a" stroke-opacity=".45"/><text x="85.5" y="37" text-anchor="middle" style="font-size:14px;fill:#1a7a6a;font-family:var(--sans)">发现变更</text><text x="85.5" y="58" text-anchor="middle" style="font-size:12px;fill:#6b6356;font-family:var(--sans)">事件 / 扫描</text><line x1="166" y1="44" x2="187" y2="44" stroke="#b8b0a4" stroke-width="1.5" marker-end="url(#rag-arrow)"/><rect x="191" y="12" width="155" height="65" rx="6" fill="#1a7a6a" fill-opacity=".055" stroke="#1a7a6a" stroke-opacity=".45"/><text x="268.5" y="37" text-anchor="middle" style="font-size:14px;fill:#1a7a6a;font-family:var(--sans)">识别差异</text><text x="268.5" y="58" text-anchor="middle" style="font-size:12px;fill:#6b6356;font-family:var(--sans)">版本 + 内容哈希</text><line x1="349" y1="44" x2="370" y2="44" stroke="#b8b0a4" stroke-width="1.5" marker-end="url(#rag-arrow)"/><rect x="374" y="12" width="155" height="65" rx="6" fill="#1a7a6a" fill-opacity=".055" stroke="#1a7a6a" stroke-opacity=".45"/><text x="451.5" y="37" text-anchor="middle" style="font-size:14px;fill:#1a7a6a;font-family:var(--sans)">增量构建</text><text x="451.5" y="58" text-anchor="middle" style="font-size:12px;fill:#6b6356;font-family:var(--sans)">分块 + Embedding</text><line x1="532" y1="44" x2="553" y2="44" stroke="#b8b0a4" stroke-width="1.5" marker-end="url(#rag-arrow)"/><rect x="557" y="12" width="155" height="65" rx="6" fill="#6b35a8" fill-opacity=".055" stroke="#6b35a8" stroke-opacity=".45"/><text x="634.5" y="37" text-anchor="middle" style="font-size:14px;fill:#6b35a8;font-family:var(--sans)">验证后发布</text><text x="634.5" y="58" text-anchor="middle" style="font-size:12px;fill:#6b6356;font-family:var(--sans)">索引 + 缓存同步</text><text x="12" y="118" text-anchor="start" style="font-size:13px;fill:#1a1612;font-family:var(--sans)">版本切换：新版本准备期间，旧版本继续服务</text><text x="45" y="157" text-anchor="middle" style="font-size:14px;fill:#1a7a6a;font-family:var(--sans)">v1</text><line x1="88" y1="151" x2="434" y2="151" stroke="#1a7a6a" stroke-width="1.5"/><text x="250" y="142" text-anchor="middle" style="font-size:12px;fill:#1a7a6a;font-family:var(--sans)">线上可查</text><line x1="434" y1="151" x2="688" y2="151" stroke="#b8b0a4" stroke-width="1.5" stroke-dasharray="5 5"/><text x="562" y="142" text-anchor="middle" style="font-size:12px;fill:#6b6356;font-family:var(--sans)">切换后异步清理</text><text x="45" y="211" text-anchor="middle" style="font-size:14px;fill:#6b35a8;font-family:var(--sans)">v2</text><line x1="88" y1="205" x2="434" y2="205" stroke="#6b35a8" stroke-width="1.5" stroke-dasharray="5 5"/><text x="250" y="196" text-anchor="middle" style="font-size:12px;fill:#6b35a8;font-family:var(--sans)">暂存 → 构建 → 校验</text><line x1="434" y1="205" x2="688" y2="205" stroke="#1a7a6a" stroke-width="1.5"/><text x="562" y="196" text-anchor="middle" style="font-size:12px;fill:#1a7a6a;font-family:var(--sans)">线上可查</text><line x1="434" y1="125" x2="434" y2="224" stroke="#b06000" stroke-width="1.5" stroke-dasharray="5 5"/><text x="434" y="245" text-anchor="middle" style="font-size:12px;fill:#b06000;font-family:var(--sans)">发布点：查询统一读取有效版本</text></svg></div><div class="tag-grid"><div class="tag-card"><div class="tag-name ">① 正文变了</div><p>重处理受影响文档，比较新旧块。<strong>只重算变化输入</strong>，同时清理失效旧块。</p></div><div class="tag-card"><div class="tag-name ">② 元数据变了</div><p>未进入 Embedding 输入时可只更新元数据；<strong>权限与缓存</strong>也要同步。</p></div><div class="tag-card"><div class="tag-name amber">③ 文档删了</div><p>先屏蔽查询，再清理向量、正文、BM25 和缓存。<strong>逻辑删除不等于空间回收。</strong></p></div><div class="tag-card"><div class="tag-name purple">④ 模型换了</div><p>建立新索引，追平增量、验证后切换。<strong>查询模型与索引一起换。</strong></p></div></div><div class="callout"><strong>一句话记住：</strong>按版本做增量，写好再发布，旧块要清理，失败能重试。</div><h3>工程上守住三件事</h3><div class="tag-grid"><div class="tag-card"><div class="tag-name ">身份可追踪</div><p>doc_id + version + Chunk 清单：知道更新谁，也知道该删谁。</p></div><div class="tag-card"><div class="tag-name purple">重试不出错</div><p>确定主键保证幂等，版本校验拦住乱序；删除也保留版本。</p></div><div class="tag-card"><div class="tag-name amber">发布有边界</div><p>正文、向量、关键词索引就绪后切换；同次查询固定版本。</p></div></div><div class="callout amber"><strong>典型追问：</strong>为什么不能先删后插？会产生空窗。为什么只做 Upsert 也不够？它不会自动清理多余旧块，也不能自动保证跨索引一致性。</div><h3>面试追问与实现细节</h3><div class="qa-list rag-deep"><details><summary>展开细节 · 建立文档与 Chunk 的身份</summary><div class="qa-body">
+    <p>文档记录 <code>tenant_id</code>、<code>doc_id</code>、<code>source_version</code>、<code>content_hash</code>、<code>updated_at</code> 和同步状态；Chunk 记录 <code>chunk_id</code>、所属文档、版本、父块、内容哈希、权限，以及解析器、分块器、Embedding 模型版本。</p>
+    <p>使用“租户 + 文档 + 版本 + 块位置／块标识”形成唯一键，并维护每个版本的 Chunk 清单。内容哈希用于检测变化与复用向量，不能单独代替业务身份：不同文档可能包含相同文字，却有不同权限和引用来源。</p>
+    </div></details><details><summary>展开细节 · 按变化类型选择更新范围</summary><div class="qa-body">
+<div class="table-wrap"><table><thead><tr><th>变化类型</th><th>处理方式</th><th>容易漏掉的地方</th></tr></thead><tbody><tr><td>新增文档</td><td>解析、分块、生成向量，写入正文和检索索引</td><td>保留来源、权限和文档—块映射</td></tr><tr><td>正文修改</td><td>重新解析受影响的文档或有可靠边界的章节，对新旧块做差异比对；仅对变化的 Embedding 输入重算向量</td><td>改一个段落可能改变后续分块边界、overlap 和父块，不能只按旧块序号覆盖</td></tr><tr><td>仅元数据变化</td><td>若没有改变 Embedding 输入，只更新元数据及相应过滤索引</td><td>标题若拼入 Embedding 输入，也要重算；权限变更需要及时影响检索与缓存</td></tr><tr><td>文档删除</td><td>先在查询链路屏蔽，再删除全部关联块、向量、关键词记录及缓存</td><td>有些数据库先逻辑删除，后台整理才回收物理空间</td></tr><tr><td>模型／分块策略升级</td><td>建立新版本索引并评测，再切换查询路由</td><td>新旧模型即使维度相同也可能不兼容；分块策略变化需要重建块映射</td></tr></tbody></table></div>
+    </div></details><details><summary>展开细节 · 如何避免新旧版本混用？</summary><div class="qa-body">
+    <p><strong>文档级更新：</strong>先将 v2 的完整块清单写入暂存版本，确认正文、向量和关键词检索都已就绪，再原子更新应用中的有效版本记录。查询在一次请求内固定版本视图，所有检索路径按同一规则校验；最后异步回收 v1。</p>
+    <p>如果向量库无法直接按“每篇文档的有效版本映射”过滤，可在检索服务中校验版本并补充召回，或者按批次构建版本集合。只给 Chunk 加 <code>version</code> 字段并不能自动保证一致性；逐条修改 <code>is_active</code> 也不等于原子切换。</p>
+    <p><strong>整库迁移：</strong>使用 A/B 两套集合或索引，完成新库构建和测试，再通过支持原子切换的别名或应用路由切换。构建期间的增量事件必须补齐到约定水位，保留旧库以便回滚；迁移完成后再清理。</p>
+    <div class="callout amber"><strong>面试追问：为什么不“先删旧的，再插新的”？</strong><br>中间会出现查不到资料的空窗，写入失败还可能造成缺失。“先写新的”同样需要版本隔离，否则会查到重复或互相矛盾的内容。Upsert 通常只解决实体级写入，不能自动提供跨 Chunk、跨索引的发布事务。</div>
+    </div></details><details><summary>展开细节 · 重试、乱序与缓存怎么处理？</summary><div class="qa-body">
+    <p><strong>幂等：</strong>任务以文档和源版本去重，用确定的主键重试写入。<strong>乱序：</strong>通过源版本或事件序号和条件更新，拒绝旧事件覆盖新版本；删除也记录版本，避免延迟到达的更新把文档复活。</p>
+    <p><strong>失败恢复：</strong>记录发现、处理中、就绪、已发布、失败等状态，失败重试并保留错误任务；定期核对源文档与索引清单。<strong>缓存：</strong>缓存键包含知识库／文档版本、模型版本及必要的权限上下文，或者按依赖主动失效。生成答案缓存也可能保存旧政策。</p>
+    <p><strong>观测：</strong>分别监控源变更到检索可见的时间、同步失败率、重试积压、残留旧块，以及删除后是否仍能召回。写入接口返回成功不必然代表所有查询节点已经可见，需要按数据库的一致性配置验证。</p>
+    </div></details><details><summary>展开细节 · 一个可以复述的例子</summary><div class="qa-body">
+    <p>退款政策由“7 天”改成“14 天”：发现 v2 → 重新解析并比对块 → 重算受影响块的向量 → 写入 v2 正文、向量和 BM25 → 测试能检索到“14 天”且来源正确 → 切换有效版本 → 失效旧答案缓存 → 清理 v1。发布失败时继续服务 v1，并告警同步延迟。</p>
+    <div class="callout"><strong>面试一分钟回答：</strong>我们通过事件通知或定时扫描发现变更，按文档 ID、版本和哈希做增量处理。正文变化重新分块并计算变化块的向量，元数据变化按是否影响 Embedding 输入决定是否重算，删除时清理全部派生数据。新版本写好且可检索后再发布，查询侧校验有效版本。任务支持幂等、乱序保护和重试；模型升级通过双索引构建、增量追平、验证和切换完成。</div>
+    <p>接口参考：<a href="https://milvus.io/docs/upsert-entities.md">Milvus：Upsert 语义</a>。上述版本发布、任务编排和多索引同步属于应用层设计。</p>
+  </div></details></div></section>
 
-    <div class="callout">
-      <strong>选型口诀：</strong>快速原型 → Chroma &nbsp;|&nbsp; 已有 PostgreSQL → pgvector &nbsp;|&nbsp; 生产 RAG → Qdrant / Weaviate &nbsp;|&nbsp; 超大规模 → Milvus &nbsp;|&nbsp; 零运维 → Pinecone
-    </div>
+  <section id="indexes" class="rag-revised"><p class="section-num">// 09 ★ 面试高频</p><h2>HNSW、IVF 与 PQ：分层理解</h2><p><strong>HNSW 沿图找，IVF 分桶找，PQ 压缩存。</strong>它们可以组合，不能与数据库产品混为一谈。</p><div class="diagram-wrap"><div class="diagram-label">Three Layers · 产品、索引、压缩</div><svg class="dsvg rag-figure" role="img" aria-label="数据库服务选择索引，索引可组合压缩，三个概念属于不同层次" width="100%" viewBox="0 0 720 85" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="8" width="215" height="64" rx="6" fill="#1a7a6a" fill-opacity=".055" stroke="#1a7a6a" stroke-opacity=".45"/><text x="115.5" y="33" text-anchor="middle" style="font-size:14px;fill:#1a7a6a;font-family:var(--sans)">数据库产品</text><text x="115.5" y="54" text-anchor="middle" style="font-size:12px;fill:#6b6356;font-family:var(--sans)">Milvus / Qdrant</text><rect x="253" y="8" width="215" height="64" rx="6" fill="#6b35a8" fill-opacity=".055" stroke="#6b35a8" stroke-opacity=".45"/><text x="360.5" y="33" text-anchor="middle" style="font-size:14px;fill:#6b35a8;font-family:var(--sans)">搜索索引</text><text x="360.5" y="54" text-anchor="middle" style="font-size:12px;fill:#6b6356;font-family:var(--sans)">HNSW / IVF</text><rect x="498" y="8" width="215" height="64" rx="6" fill="#b06000" fill-opacity=".055" stroke="#b06000" stroke-opacity=".45"/><text x="605.5" y="33" text-anchor="middle" style="font-size:14px;fill:#b06000;font-family:var(--sans)">向量压缩</text><text x="605.5" y="54" text-anchor="middle" style="font-size:12px;fill:#6b6356;font-family:var(--sans)">PQ</text><line x1="226" y1="40" x2="248" y2="40" stroke="#b8b0a4" stroke-width="1.5" marker-end="url(#rag-arrow)"/><line x1="471" y1="40" x2="493" y2="40" stroke="#b8b0a4" stroke-width="1.5" marker-end="url(#rag-arrow)"/></svg></div><h3>① HNSW：像沿主干道进入街区</h3><p>上层快速定位，底层细查近邻。通常查询快、召回高，代价是图连接占用内存。</p><div class="diagram-wrap"><div class="diagram-label">HNSW · 多层近邻图</div><svg class="dsvg rag-figure" role="img" aria-label="上层稀疏图导航，逐层下降，在包含全部节点的底层扩展候选" width="100%" viewBox="0 0 720 275" xmlns="http://www.w3.org/2000/svg"><text x="20" y="39" text-anchor="start" style="font-size:12px;fill:#6b6356;font-family:var(--sans)">上层</text><text x="20" y="113" text-anchor="start" style="font-size:12px;fill:#6b6356;font-family:var(--sans)">中层</text><text x="20" y="195" text-anchor="start" style="font-size:12px;fill:#6b6356;font-family:var(--sans)">底层</text><line x1="90" y1="35" x2="284" y2="35" stroke="#b8b0a4" stroke-width="1.5"/><line x1="90" y1="109" x2="182" y2="109" stroke="#b8b0a4" stroke-width="1.5"/><line x1="182" y1="109" x2="284" y2="109" stroke="#b8b0a4" stroke-width="1.5"/><line x1="284" y1="109" x2="355" y2="109" stroke="#b8b0a4" stroke-width="1.5"/><line x1="73" y1="191" x2="126" y2="174" stroke="#b8b0a4" stroke-width="1.5"/><line x1="126" y1="174" x2="172" y2="207" stroke="#b8b0a4" stroke-width="1.5"/><line x1="172" y1="207" x2="226" y2="177" stroke="#b8b0a4" stroke-width="1.5"/><line x1="226" y1="177" x2="282" y2="197" stroke="#b8b0a4" stroke-width="1.5"/><line x1="282" y1="197" x2="332" y2="174" stroke="#b8b0a4" stroke-width="1.5"/><line x1="332" y1="174" x2="365" y2="218" stroke="#b8b0a4" stroke-width="1.5"/><line x1="90" y1="35" x2="90" y2="109" stroke="#b8b0a4" stroke-width="1.5" stroke-dasharray="5 5"/><line x1="284" y1="35" x2="284" y2="109" stroke="#b8b0a4" stroke-width="1.5" stroke-dasharray="5 5"/><line x1="90" y1="109" x2="73" y2="191" stroke="#b8b0a4" stroke-width="1.5" stroke-dasharray="5 5"/><line x1="182" y1="109" x2="172" y2="207" stroke="#b8b0a4" stroke-width="1.5" stroke-dasharray="5 5"/><line x1="284" y1="109" x2="282" y2="197" stroke="#b8b0a4" stroke-width="1.5" stroke-dasharray="5 5"/><line x1="355" y1="109" x2="365" y2="218" stroke="#b8b0a4" stroke-width="1.5" stroke-dasharray="5 5"/><line x1="90" y1="35" x2="284" y2="35" stroke="#1a7a6a" stroke-width="1.5" marker-end="url(#rag-arrow)"/><line x1="284" y1="35" x2="284" y2="109" stroke="#1a7a6a" stroke-width="1.5" marker-end="url(#rag-arrow)"/><line x1="284" y1="109" x2="282" y2="197" stroke="#1a7a6a" stroke-width="1.5" marker-end="url(#rag-arrow)"/><line x1="282" y1="197" x2="332" y2="174" stroke="#1a7a6a" stroke-width="1.5" marker-end="url(#rag-arrow)"/><circle cx="90" cy="35" r="6" fill="#faf7f2" stroke="#1a7a6a" stroke-width="2"/><circle cx="284" cy="35" r="6" fill="#faf7f2" stroke="#1a7a6a" stroke-width="2"/><circle cx="90" cy="109" r="6" fill="#faf7f2" stroke="#b8b0a4" stroke-width="2"/><circle cx="182" cy="109" r="6" fill="#faf7f2" stroke="#b8b0a4" stroke-width="2"/><circle cx="284" cy="109" r="6" fill="#faf7f2" stroke="#1a7a6a" stroke-width="2"/><circle cx="355" cy="109" r="6" fill="#faf7f2" stroke="#b8b0a4" stroke-width="2"/><circle cx="73" cy="191" r="6" fill="#faf7f2" stroke="#b8b0a4" stroke-width="2"/><circle cx="126" cy="174" r="6" fill="#faf7f2" stroke="#b8b0a4" stroke-width="2"/><circle cx="172" cy="207" r="6" fill="#faf7f2" stroke="#b8b0a4" stroke-width="2"/><circle cx="226" cy="177" r="6" fill="#faf7f2" stroke="#b8b0a4" stroke-width="2"/><circle cx="282" cy="197" r="6" fill="#faf7f2" stroke="#1a7a6a" stroke-width="2"/><circle cx="332" cy="174" r="6" fill="#faf7f2" stroke="#1a7a6a" stroke-width="2"/><circle cx="365" cy="218" r="6" fill="#faf7f2" stroke="#b8b0a4" stroke-width="2"/><circle cx="332" cy="174" r="12" fill="none" stroke="#1a7a6a"/><text x="209" y="254" text-anchor="middle" style="font-size:12px;fill:#1a7a6a;font-family:var(--sans)">绿色路径：从粗定位走向近邻</text><text x="412" y="38" text-anchor="start" style="font-size:14px;fill:#1a7a6a;font-family:var(--sans)">上层：快速定位</text><text x="412" y="63" text-anchor="start" style="font-size:12px;fill:#6b6356;font-family:var(--sans)">沿更接近 Query 的邻居移动</text><text x="412" y="112" text-anchor="start" style="font-size:14px;fill:#1a7a6a;font-family:var(--sans)">逐层：继续靠近</text><text x="412" y="137" text-anchor="start" style="font-size:12px;fill:#6b6356;font-family:var(--sans)">上一层的结果成为下一层入口</text><text x="412" y="186" text-anchor="start" style="font-size:14px;fill:#1a7a6a;font-family:var(--sans)">底层：扩展候选</text><text x="412" y="211" text-anchor="start" style="font-size:12px;fill:#6b6356;font-family:var(--sans)">搜索多个候选，返回 Top-K</text></svg></div><div class="tag-grid"><div class="tag-card"><div class="tag-name ">M · 连接规模</div><p>连接更多，通常更易找到近邻；图更大，构建成本更高。</p></div><div class="tag-card"><div class="tag-name ">efConstruction · 建图范围</div><p>构建时多看候选，通常改善图质量，但构建更慢。</p></div><div class="tag-card"><div class="tag-name ">efSearch · 查询范围</div><p>查询时多探路，通常提升召回，但增加延迟；不是返回条数 K。</p></div></div><h3>② IVF：像先找书架，再找书</h3><p>训练聚类中心，把向量分桶。查询只扫描最近的几个桶，减少比较次数。</p><div class="diagram-wrap"><div class="diagram-label">IVF · 先选桶，再扫描</div><svg class="dsvg rag-figure" role="img" aria-label="四个向量桶中只搜索靠近查询的两个桶，其他桶可能包含未召回近邻" width="100%" viewBox="0 0 720 275" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="58" width="110" height="60" rx="6" fill="#6b35a8" fill-opacity=".055" stroke="#6b35a8" stroke-opacity=".45"/><text x="63.0" y="83" text-anchor="middle" style="font-size:14px;fill:#6b35a8;font-family:var(--sans)">Query</text><text x="63.0" y="104" text-anchor="middle" style="font-size:12px;fill:#6b6356;font-family:var(--sans)">查询向量</text><rect x="185" y="83" width="110" height="115" rx="6" fill="#b8b0a4" fill-opacity=".05" stroke="#b8b0a4" stroke-dasharray="4 4"/><circle cx="240" cy="57" r="6" fill="#b8b0a4"/><line x1="240" y1="64" x2="240" y2="81" stroke="#b8b0a4" stroke-width="1.5"/><text x="240" y="110" text-anchor="middle" style="font-size:13px;fill:#b8b0a4;font-family:var(--sans)">桶 1</text><circle cx="207" cy="137" r="4" fill="#b8b0a4" opacity=".7"/><circle cx="233" cy="149" r="4" fill="#b8b0a4" opacity=".7"/><circle cx="262" cy="133" r="4" fill="#b8b0a4" opacity=".7"/><circle cx="221" cy="177" r="4" fill="#b8b0a4" opacity=".7"/><circle cx="271" cy="171" r="4" fill="#b8b0a4" opacity=".7"/><text x="240" y="222" text-anchor="middle" style="font-size:12px;fill:#b8b0a4;font-family:var(--sans)">跳过</text><rect x="320" y="83" width="110" height="115" rx="6" fill="#6b35a8" fill-opacity=".05" stroke="#6b35a8"/><circle cx="375" cy="57" r="6" fill="#6b35a8"/><line x1="375" y1="64" x2="375" y2="81" stroke="#6b35a8" stroke-width="1.5"/><text x="375" y="110" text-anchor="middle" style="font-size:13px;fill:#6b35a8;font-family:var(--sans)">桶 2</text><circle cx="342" cy="137" r="4" fill="#6b35a8" opacity=".7"/><circle cx="368" cy="149" r="4" fill="#6b35a8" opacity=".7"/><circle cx="397" cy="133" r="4" fill="#6b35a8" opacity=".7"/><circle cx="356" cy="177" r="4" fill="#6b35a8" opacity=".7"/><circle cx="406" cy="171" r="4" fill="#6b35a8" opacity=".7"/><text x="375" y="222" text-anchor="middle" style="font-size:12px;fill:#6b35a8;font-family:var(--sans)">扫描</text><path d="M 118  78 Q 162 18 375 49" fill="none" stroke="#6b35a8" stroke-width="1.5" marker-end="url(#rag-arrow)"/><rect x="455" y="83" width="110" height="115" rx="6" fill="#6b35a8" fill-opacity=".05" stroke="#6b35a8"/><circle cx="510" cy="57" r="6" fill="#6b35a8"/><line x1="510" y1="64" x2="510" y2="81" stroke="#6b35a8" stroke-width="1.5"/><text x="510" y="110" text-anchor="middle" style="font-size:13px;fill:#6b35a8;font-family:var(--sans)">桶 3</text><circle cx="477" cy="137" r="4" fill="#6b35a8" opacity=".7"/><circle cx="503" cy="149" r="4" fill="#6b35a8" opacity=".7"/><circle cx="532" cy="133" r="4" fill="#6b35a8" opacity=".7"/><circle cx="491" cy="177" r="4" fill="#6b35a8" opacity=".7"/><circle cx="541" cy="171" r="4" fill="#6b35a8" opacity=".7"/><text x="510" y="222" text-anchor="middle" style="font-size:12px;fill:#6b35a8;font-family:var(--sans)">扫描</text><path d="M 118  78 Q 162 18 510 49" fill="none" stroke="#6b35a8" stroke-width="1.5" marker-end="url(#rag-arrow)"/><rect x="590" y="83" width="110" height="115" rx="6" fill="#b8b0a4" fill-opacity=".05" stroke="#b8b0a4" stroke-dasharray="4 4"/><circle cx="645" cy="57" r="6" fill="#b8b0a4"/><line x1="645" y1="64" x2="645" y2="81" stroke="#b8b0a4" stroke-width="1.5"/><text x="645" y="110" text-anchor="middle" style="font-size:13px;fill:#b8b0a4;font-family:var(--sans)">桶 4</text><circle cx="612" cy="137" r="4" fill="#b8b0a4" opacity=".7"/><circle cx="638" cy="149" r="4" fill="#b8b0a4" opacity=".7"/><circle cx="667" cy="133" r="4" fill="#b8b0a4" opacity=".7"/><circle cx="626" cy="177" r="4" fill="#b8b0a4" opacity=".7"/><circle cx="676" cy="171" r="4" fill="#b8b0a4" opacity=".7"/><text x="645" y="222" text-anchor="middle" style="font-size:12px;fill:#b8b0a4;font-family:var(--sans)">跳过</text><text x="360" y="255" text-anchor="middle" style="font-size:12px;fill:#6b35a8;font-family:var(--sans)">示意：nlist = 4，只探测最近的 nprobe = 2 个桶</text></svg></div><div class="tag-grid"><div class="tag-card"><div class="tag-name purple">nlist · 一共分多少桶</div><p>建索引参数。桶多不一定更快，还要考虑选桶成本和分布。</p></div><div class="tag-card"><div class="tag-name purple">nprobe · 每次查多少桶</div><p>查询参数。查得更多通常召回更好，扫描成本也更高。</p></div></div><h3>③ PQ：用短编号代替完整向量</h3><p>每段子向量匹配一个码字，用编号近似存储；搜索时通过查表估算距离。</p><div class="diagram-wrap"><div class="diagram-label">PQ · 原始数值 → 码本编号</div><svg class="dsvg rag-figure" role="img" aria-label="768 维向量拆成 96 段，每段用一个 8 bit 编号表示，图中省略部分子向量" width="100%" viewBox="0 0 720 267" xmlns="http://www.w3.org/2000/svg"><text x="10" y="28" text-anchor="start" style="font-size:14px;fill:#1a1612;font-family:var(--sans)">原始向量</text><text x="708" y="28" text-anchor="end" style="font-size:12px;fill:#6b6356;font-family:var(--sans)">768 × float32 = 3,072 B</text><rect x="10" y="45" width="81" height="36" rx="3" fill="#b06000" fill-opacity="0.08" stroke="#b06000" stroke-opacity=".4"/><rect x="98" y="45" width="81" height="36" rx="3" fill="#b06000" fill-opacity="0.12" stroke="#b06000" stroke-opacity=".4"/><rect x="186" y="45" width="81" height="36" rx="3" fill="#b06000" fill-opacity="0.16" stroke="#b06000" stroke-opacity=".4"/><rect x="274" y="45" width="81" height="36" rx="3" fill="#b06000" fill-opacity="0.08" stroke="#b06000" stroke-opacity=".4"/><rect x="362" y="45" width="81" height="36" rx="3" fill="#b06000" fill-opacity="0.12" stroke="#b06000" stroke-opacity=".4"/><rect x="450" y="45" width="81" height="36" rx="3" fill="#b06000" fill-opacity="0.16" stroke="#b06000" stroke-opacity=".4"/><rect x="538" y="45" width="81" height="36" rx="3" fill="#b06000" fill-opacity="0.08" stroke="#b06000" stroke-opacity=".4"/><rect x="626" y="45" width="81" height="36" rx="3" fill="#b06000" fill-opacity="0.12" stroke="#b06000" stroke-opacity=".4"/><line x1="360" y1="88" x2="360" y2="127" stroke="#b06000" stroke-width="1.5" marker-end="url(#rag-arrow)"/><text x="378" y="111" text-anchor="start" style="font-size:12px;fill:#b06000;font-family:var(--sans)">拆分子向量 → 各自匹配码本</text><rect x="10" y="144" width="81" height="36" rx="6" fill="#b06000" fill-opacity=".055" stroke="#b06000" stroke-opacity=".45"/><text x="50.5" y="167.0" text-anchor="middle" style="font-size:14px;fill:#b06000;font-family:var(--sans)">17</text><rect x="98" y="144" width="81" height="36" rx="6" fill="#b06000" fill-opacity=".055" stroke="#b06000" stroke-opacity=".45"/><text x="138.5" y="167.0" text-anchor="middle" style="font-size:14px;fill:#b06000;font-family:var(--sans)">203</text><rect x="186" y="144" width="81" height="36" rx="6" fill="#b06000" fill-opacity=".055" stroke="#b06000" stroke-opacity=".45"/><text x="226.5" y="167.0" text-anchor="middle" style="font-size:14px;fill:#b06000;font-family:var(--sans)">8</text><rect x="274" y="144" width="81" height="36" rx="6" fill="#b06000" fill-opacity=".055" stroke="#b06000" stroke-opacity=".45"/><text x="314.5" y="167.0" text-anchor="middle" style="font-size:14px;fill:#b06000;font-family:var(--sans)">64</text><rect x="362" y="144" width="81" height="36" rx="6" fill="#b06000" fill-opacity=".055" stroke="#b06000" stroke-opacity=".45"/><text x="402.5" y="167.0" text-anchor="middle" style="font-size:14px;fill:#b06000;font-family:var(--sans)">…</text><rect x="450" y="144" width="81" height="36" rx="6" fill="#b06000" fill-opacity=".055" stroke="#b06000" stroke-opacity=".45"/><text x="490.5" y="167.0" text-anchor="middle" style="font-size:14px;fill:#b06000;font-family:var(--sans)">91</text><rect x="538" y="144" width="81" height="36" rx="6" fill="#b06000" fill-opacity=".055" stroke="#b06000" stroke-opacity=".45"/><text x="578.5" y="167.0" text-anchor="middle" style="font-size:14px;fill:#b06000;font-family:var(--sans)">5</text><rect x="626" y="144" width="81" height="36" rx="6" fill="#b06000" fill-opacity=".055" stroke="#b06000" stroke-opacity=".45"/><text x="666.5" y="167.0" text-anchor="middle" style="font-size:14px;fill:#b06000;font-family:var(--sans)">126</text><text x="10" y="213" text-anchor="start" style="font-size:14px;fill:#1a1612;font-family:var(--sans)">PQ 编码</text><text x="708" y="213" text-anchor="end" style="font-size:12px;fill:#b06000;font-family:var(--sans)">96 段 × 8 bit = 96 B</text><text x="360" y="247" text-anchor="middle" style="font-size:12px;fill:#6b6356;font-family:var(--sans)">图中省略部分分段 · 编码约 1/32，不含码本、ID 与副本</text></svg></div><div class="callout amber"><strong>别混淆：</strong>IVF_FLAT 保留原始向量；IVF_PQ 才额外压缩。HNSW 也能组合 PQ。压缩节省空间，同时引入量化误差。</div><h3>从哪里漏召回，就从哪里调</h3><div class="tag-grid"><div class="tag-card"><div class="tag-name ">图没搜到 → 扩大搜索</div><p>HNSW 先调 efSearch；若收益有限，再评估建图参数。</p></div><div class="tag-card"><div class="tag-name purple">桶没选中 → 多查几个桶</div><p>IVF 先调 nprobe；数据分布变化时评估重训。</p></div><div class="tag-card"><div class="tag-name amber">距离估偏 → 减少压缩误差</div><p>增加编码预算，或对候选用原始向量精排。</p></div></div><div class="callout"><strong>一句话记住：</strong>同一召回目标下比较延迟和资源；精排修得了候选顺序，找不回没召回的资料。</div><h3>参数、组合与面试追问</h3><div class="qa-list rag-deep"><details><summary>展开细节 · HNSW：在多层近邻图上找邻居</summary><div class="qa-body">
+    <p><strong>HNSW（Hierarchical Navigable Small World）</strong>把向量视为节点，近邻之间连接成图。上层只含部分节点，负责快速定位；最底层包含全部节点，用于细查。</p>
+    <div class="diagram-wrap"><div class="diagram-label">HNSW Search</div><p><strong>顶层入口 → 沿更接近 Query 的邻居移动 → 逐层下降 → 底层维护候选集合、扩展邻居 → 返回 Top-K</strong></p><p>像先沿城市主干道找到街区，再进入小路。它没有逐一比较全部向量，因此可能漏掉真正最近的节点。</p></div>
+<div class="table-wrap"><table><thead><tr><th>参数</th><th>控制什么</th><th>调大后的常见代价</th></tr></thead><tbody><tr><td>M</td><td>图的连接规模；底层连接上限等细节由实现决定</td><td>图通常更易导航，但内存和构建成本增加</td></tr><tr><td>efConstruction</td><td>插入节点时探索的候选范围，影响建图质量</td><td>构建更慢；修改后要通过重建才能完整影响既有图</td></tr><tr><td>efSearch（部分系统称 ef）</td><td>查询时的候选搜索宽度，通常至少覆盖 K</td><td>通常改善召回，但延迟和计算量上升；不等于返回条数 K</td></tr></tbody></table></div>
+    <p>HNSW 通常无需聚类训练、可以增量插入，但图结构占用额外内存。删除、更新、压缩整理的支持取决于实现：不能从“支持 HNSW”推导出“任意更新删除都很便宜”。原理与参数参考 <a href="https://milvus.io/docs/hnsw.md">Milvus HNSW 文档</a>。</p>
+    </div></details><details><summary>展开细节 · IVF：先选桶，再在桶内搜索</summary><div class="qa-body">
+    <p><strong>IVF（Inverted File）</strong>通常先用代表性数据训练聚类中心，把向量分配到最近中心对应的倒排列表。查询时先选离 Query 最近的若干中心，再搜索这些桶。</p>
+    <p><code>nlist</code> 是桶的总数，属于建索引参数；<code>nprobe</code> 是每次查询搜索的桶数。提高 nprobe 通常提高召回，也增加扫描成本。增大 nlist 不保证更好：中心选择成本、训练数据量和桶大小分布都要考虑。</p>
+    <div class="callout purple"><strong>示例：</strong>100 万向量分成 1,000 个桶，每次探测 10 个桶。若桶大小均衡，桶内约扫描 1 万条；这不包含选择聚类中心的成本。最近邻若落在未选中的桶，就会漏召回。</div>
+    <p><strong>IVF_FLAT 不压缩向量：</strong>在选中的桶内按原始向量计算距离，但因为只查部分桶，整体仍是近似搜索。训练好的 IVF 可以继续插入数据；若后续数据分布明显变化，需要评测是否重新训练和重建。参考 <a href="https://milvus.io/docs/ivf-flat.md">Milvus IVF_FLAT 文档</a>。</p>
+    </div></details><details><summary>展开细节 · PQ：用码本近似表示向量</summary><div class="qa-body">
+    <p><strong>PQ（Product Quantization，乘积量化）</strong>把一个向量拆成多个子向量，每个子空间训练一个码本，再用码字编号保存近似结果。搜索时可通过距离查表估算相似度，节省存储，代价是量化误差。</p>
+    <p><strong>算一笔账：</strong>768 维 float32 原始向量占 3,072 字节。若拆成 96 个子向量，每段用 8 bit 编码，每条向量的 PQ 编码为 96 字节，编码体积约为原来的 1/32。这不包含 ID、码本、元数据、图连接、副本或为精排保留的原始向量，不能当作整库压缩比。</p>
+    <p>PQ 参数常见为子空间数 <code>m</code> 和每段编码位数 <code>nbits</code>；部分库把子空间数写成 <code>M</code>，其含义不同于 HNSW 的 M。编码预算增加通常减小误差，也增加存储。参考 <a href="https://milvus.io/docs/ivf-pq.md">Milvus IVF_PQ 文档</a>。</p>
+    </div></details><details><summary>展开细节 · 组合、取舍与漏召回</summary><div class="qa-body">
+<div class="table-wrap"><table><thead><tr><th>方法</th><th>搜索／存储方式</th><th>主要取舍</th></tr></thead><tbody><tr><td>FLAT</td><td>比较全部原始向量</td><td>可作精确基线；扫描成本随规模和维度增长</td></tr><tr><td>HNSW + 原始向量</td><td>通过图搜索候选</td><td>通常有较好的召回—延迟表现，额外付出图内存和构建成本</td></tr><tr><td>IVF_FLAT</td><td>选桶 + 原始向量计算</td><td>没有 PQ 误差，但可能选漏桶</td></tr><tr><td>IVF_PQ</td><td>选桶 + PQ 距离估算</td><td>减少向量存储，同时存在选桶遗漏与量化误差</td></tr><tr><td>HNSW + PQ</td><td>图搜索 + 向量压缩</td><td>可组合；实际支持情况、搜索和精排路径由产品实现决定</td></tr></tbody></table></div>
+    <p><strong>怎么调：</strong>固定数据、距离度量和目标 K，以精确检索为基线。先扫描 HNSW 的 efSearch 或 IVF 的 nprobe，绘制召回率—P95 延迟曲线；达到瓶颈后再评估 M、efConstruction、nlist 或 PQ 编码预算，并计入重建成本。用原始向量精排可以修正部分量化排序误差，但找不回没进入候选集的文档。</p>
+    <p><strong>区分两种召回：</strong>ANN Recall@K 是近似 Top-K 与精确 Top-K 的交集数量除以 K；RAG 的检索 Recall@K 衡量标注相关资料被找回的比例。前者好不代表 Embedding 一定理解了业务问题，需要两种评测一起看。</p>
+    <div class="callout"><strong>面试回答：</strong>HNSW 靠图导航，IVF 靠聚类分桶，PQ 靠量化压缩。内存较充足、关注查询延迟时可以先评测 HNSW；希望分桶检索且保留原始向量时评测 IVF_FLAT；内存预算紧时再比较 IVF_PQ 等压缩方案。没有固定的精度排名，要在相同目标召回率和真实负载下比较资源与延迟。</div>
+    <p>组合与实现差异参考：<a href="https://github.com/facebookresearch/faiss/wiki/Faiss-indexes">Faiss 索引说明</a>。DiskANN 等磁盘导向方案也可进入候选，但延迟取决于 SSD、缓存命中、数据分布和并发，不能仅按“磁盘／内存”给出绝对排名。</p>
+  </div></details></div></section>
 
-    <h3>ANN 索引算法对比</h3>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr><th>算法</th><th>代表实现</th><th>优点</th><th>缺点</th></tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>HNSW</strong></td>
-            <td>Qdrant, Weaviate</td>
-            <td class="yes">查询速度快，精度高</td>
-            <td>内存占用大</td>
-          </tr>
-          <tr>
-            <td><strong>IVF-PQ</strong></td>
-            <td>Milvus, FAISS</td>
-            <td class="yes">内存效率高，适合超大规模</td>
-            <td>精度略低于 HNSW</td>
-          </tr>
-          <tr>
-            <td><strong>DiskANN</strong></td>
-            <td>Azure Cognitive Search</td>
-            <td class="yes">磁盘存储，成本低</td>
-            <td>延迟高于纯内存</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
+  <section id="vectordb" class="rag-revised"><p class="section-num">// 10</p><h2>向量数据库选型：从需求出发</h2><p>先回答<strong>业务需要什么</strong>，再比较产品。容量、性能和成本，都要放在同一份负载里验证。</p><div class="diagram-wrap"><div class="diagram-label">Selection Path · 约束 → 候选 → 实测</div><svg class="dsvg rag-figure" role="img" aria-label="从业务约束出发，按现有数据库、独立服务或托管服务筛选候选，最后统一实测" width="100%" viewBox="0 0 720 387" xmlns="http://www.w3.org/2000/svg"><rect x="250" y="8" width="220" height="60" rx="6" fill="#1a7a6a" fill-opacity=".055" stroke="#1a7a6a" stroke-opacity=".45"/><text x="360.0" y="33" text-anchor="middle" style="font-size:14px;fill:#1a7a6a;font-family:var(--sans)">先写业务约束</text><text x="360.0" y="54" text-anchor="middle" style="font-size:12px;fill:#6b6356;font-family:var(--sans)">规模 / 延迟 / 更新 / 预算</text><line x1="360" y1="68" x2="360" y2="92" stroke="#1a7a6a" stroke-width="1.5"/><line x1="112" y1="92" x2="609" y2="92" stroke="#1a7a6a" stroke-width="1.5"/><line x1="112" y1="92" x2="112" y2="116" stroke="#1a7a6a" stroke-width="1.5" marker-end="url(#rag-arrow)"/><rect x="8" y="120" width="208" height="60" rx="6" fill="#1a7a6a" fill-opacity=".055" stroke="#1a7a6a" stroke-opacity=".45"/><text x="112.0" y="145" text-anchor="middle" style="font-size:14px;fill:#1a7a6a;font-family:var(--sans)">已有业务数据库</text><text x="112.0" y="166" text-anchor="middle" style="font-size:12px;fill:#6b6356;font-family:var(--sans)">SQL 关联与事务</text><line x1="359" y1="92" x2="359" y2="116" stroke="#1a7a6a" stroke-width="1.5" marker-end="url(#rag-arrow)"/><rect x="255" y="120" width="208" height="60" rx="6" fill="#1a7a6a" fill-opacity=".055" stroke="#1a7a6a" stroke-opacity=".45"/><text x="359.0" y="145" text-anchor="middle" style="font-size:14px;fill:#1a7a6a;font-family:var(--sans)">独立检索服务</text><text x="359.0" y="166" text-anchor="middle" style="font-size:12px;fill:#6b6356;font-family:var(--sans)">隔离与检索能力</text><line x1="606" y1="92" x2="606" y2="116" stroke="#1a7a6a" stroke-width="1.5" marker-end="url(#rag-arrow)"/><rect x="502" y="120" width="208" height="60" rx="6" fill="#1a7a6a" fill-opacity=".055" stroke="#1a7a6a" stroke-opacity=".45"/><text x="606.0" y="145" text-anchor="middle" style="font-size:14px;fill:#1a7a6a;font-family:var(--sans)">采用托管服务</text><text x="606.0" y="166" text-anchor="middle" style="font-size:12px;fill:#6b6356;font-family:var(--sans)">减少基础设施维护</text><line x1="112" y1="180" x2="112" y2="201" stroke="#b8b0a4" stroke-width="1.5" marker-end="url(#rag-arrow)"/><rect x="8" y="206" width="208" height="60" rx="6" fill="#1a7a6a" fill-opacity=".055" stroke="#1a7a6a" stroke-opacity=".45"/><text x="112.0" y="231" text-anchor="middle" style="font-size:14px;fill:#1a7a6a;font-family:var(--sans)">pgvector</text><text x="112.0" y="252" text-anchor="middle" style="font-size:12px;fill:#6b6356;font-family:var(--sans)">先验证业务库负载</text><line x1="359" y1="180" x2="359" y2="201" stroke="#b8b0a4" stroke-width="1.5" marker-end="url(#rag-arrow)"/><rect x="255" y="206" width="208" height="60" rx="6" fill="#6b35a8" fill-opacity=".055" stroke="#6b35a8" stroke-opacity=".45"/><text x="359.0" y="231" text-anchor="middle" style="font-size:14px;fill:#6b35a8;font-family:var(--sans)">Qdrant / Milvus 等</text><text x="359.0" y="252" text-anchor="middle" style="font-size:12px;fill:#6b6356;font-family:var(--sans)">再按能力筛候选</text><line x1="606" y1="180" x2="606" y2="201" stroke="#b8b0a4" stroke-width="1.5" marker-end="url(#rag-arrow)"/><rect x="502" y="206" width="208" height="60" rx="6" fill="#b06000" fill-opacity=".055" stroke="#b06000" stroke-opacity=".45"/><text x="606.0" y="231" text-anchor="middle" style="font-size:14px;fill:#b06000;font-family:var(--sans)">Pinecone 等</text><text x="606.0" y="252" text-anchor="middle" style="font-size:12px;fill:#6b6356;font-family:var(--sans)">核实配额与费用</text><line x1="112" y1="266" x2="112" y2="289" stroke="#b8b0a4" stroke-width="1.5"/><line x1="360" y1="266" x2="360" y2="289" stroke="#b8b0a4" stroke-width="1.5"/><line x1="606" y1="266" x2="606" y2="289" stroke="#b8b0a4" stroke-width="1.5"/><line x1="112" y1="289" x2="606" y2="289" stroke="#b8b0a4" stroke-width="1.5"/><line x1="360" y1="289" x2="360" y2="310" stroke="#1a7a6a" stroke-width="1.5" marker-end="url(#rag-arrow)"/><rect x="144" y="316" width="432" height="54" rx="6" fill="#1a7a6a" fill-opacity=".055" stroke="#1a7a6a" stroke-opacity=".45"/><text x="360.0" y="348.0" text-anchor="middle" style="font-size:14px;fill:#1a7a6a;font-family:var(--sans)">同一质量目标下做 PoC，达标后再决定</text></svg></div><h3>选型前，先填四张需求卡</h3><div class="tag-grid"><div class="tag-card"><div class="tag-name ">01 · 数据规模</div><p>Chunk 数、维度、日增长、副本。<strong>统计向量条数，不只数文件。</strong></p></div><div class="tag-card"><div class="tag-name ">02 · 查询目标</div><p>召回率、P95 / P99、峰值 QPS、过滤与混合检索。</p></div><div class="tag-card"><div class="tag-name purple">03 · 更新要求</div><p>写入多久可查、删除多久生效、能否重建与回滚。</p></div><div class="tag-card"><div class="tag-name amber">04 · 运行成本</div><p>现有技术栈、部署限制、备份恢复、团队维护与费用。</p></div></div><h3>产品候选：为什么进入你的清单？</h3><div class="tag-grid"><div class="tag-card"><div class="tag-name ">pgvector · 复用 PG</div><p>适合先评估 SQL 关联与现有栈复用；重点看过滤、并发和业务库压力。</p></div><div class="tag-card"><div class="tag-name ">Qdrant · 独立检索</div><p>评估元数据检索与服务隔离；核实更新删除、一致性和集群表现。</p></div><div class="tag-card"><div class="tag-name ">Weaviate · 混合检索</div><p>评估向量 + BM25；重点看分词、融合效果和导入成本。</p></div><div class="tag-card"><div class="tag-name purple">Milvus · 索引与扩展</div><p>评估多种索引及扩展路径；同时计算读写、重建和运维成本。</p></div><div class="tag-card"><div class="tag-name amber">Chroma · 快速起步</div><p>评估原型或服务形态；按部署方式验证持久化、并发与恢复。</p></div><div class="tag-card"><div class="tag-name amber">Pinecone · 托管服务</div><p>减少基础设施维护；评估网络、地域、配额、费用和迁移。</p></div></div><h3>PoC 只比较三组结果</h3><div class="tag-grid"><div class="tag-card"><div class="tag-name ">质量 · 找得对不对</div><p>固定语料、模型和 K，对照精确检索与业务标注。</p></div><div class="tag-card"><div class="tag-name purple">性能 · 压力下快不快</div><p>同一质量目标，测 P95 / P99、QPS、内存和总成本。</p></div><div class="tag-card"><div class="tag-name amber">更新 · 变化后稳不稳</div><p>持续读写、强过滤、删除验证、备份恢复、重建期间服务。</p></div></div><div class="callout"><strong>面试回答骨架：</strong>我们的约束是…… → 因此选 A / B 做测试 → 同一质量目标下比较…… → 最终选择……，并在……条件下重新评估。</div><div class="callout amber"><strong>不要背固定排名：</strong>“亿级上限”“生产首选”“零运维”都缺少前提。没有做过 PoC，就说明这是方案，不编造测试成绩。</div><h3>容量、过滤与实测细节</h3><div class="qa-list rag-deep"><details><summary>展开细节 · 先把需求写成可验证的约束</summary><div class="qa-body">
+<div class="table-wrap"><table><thead><tr><th>维度</th><th>需要明确的条件</th></tr></thead><tbody><tr><td>规模与增长</td><td>统计 Chunk／向量条数，而非文件数；向量维度、数据类型、日增长、版本保留与副本数量</td></tr><tr><td>查询质量与性能</td><td>业务 Recall@K、ANN 召回目标、峰值 QPS、P95／P99 延迟、并发读写</td></tr><tr><td>检索能力</td><td>稠密／稀疏混合检索、融合方式、元数据过滤、过滤后剩余候选数量、多向量需求</td></tr><tr><td>更新与一致性</td><td>写入到可查时间、删除生效时间、批量导入、索引重建、发布回滚</td></tr><tr><td>业务与运维</td><td>SQL 关联、权限隔离、备份恢复、可用性、私有部署／云服务、团队经验与总成本</td></tr></tbody></table></div>
+    <p><strong>容量估算：</strong>100 万条 768 维 float32 向量仅原始数值就约 3.07 GB（十进制）；实际还要加正文、元数据、索引、日志、副本、缓存和重建期间的空间。数据库“能存下”与“能在目标延迟内查询”是两回事。</p>
+    </div></details><details><summary>展开细节 · 根据业务条件列候选</summary><div class="qa-body">
+<div class="table-wrap"><table><thead><tr><th>候选</th><th>何时值得评测</th><th>重点验证</th></tr></thead><tbody><tr><td>PostgreSQL + pgvector</td><td>已有 PG，资料需与业务表关联，希望复用事务与数据库运维</td><td>HNSW／IVFFlat 在过滤和并发下的表现；全文检索与向量召回的融合；检索负载对业务库的影响</td></tr><tr><td>Qdrant</td><td>考虑独立向量检索服务，需要围绕业务元数据管理检索</td><td>按当前版本核查过滤、混合检索、一致性和集群能力；测试频繁更新删除后的表现</td></tr><tr><td>Weaviate</td><td>希望使用其向量与 BM25 混合检索及集成能力</td><td>分词、融合策略、过滤效果、导入效率和部署成本</td></tr><tr><td>Milvus</td><td>准备评测多种索引方案，或需要扩展向量检索服务</td><td>选定部署形态下的读写性能、可见性、压缩与重建成本；不局限于离线业务</td></tr><tr><td>Chroma</td><td>快速构建本地或应用原型，或者评估其服务形态</td><td>按具体版本和部署方式核实持久化、检索功能、并发、备份及扩容；不要固定贴“百万级上限”标签</td></tr><tr><td>Pinecone</td><td>希望采用托管服务，减少基础设施维护</td><td>网络时延、地域、配额、计费、导入与导出能力，以及访问控制和迁移成本</td></tr></tbody></table></div>
+    <p>能力参考：<a href="https://github.com/pgvector/pgvector">pgvector（含混合检索说明）</a> · <a href="https://qdrant.tech/documentation/">Qdrant</a> · <a href="https://docs.weaviate.io/weaviate/search/hybrid">Weaviate Hybrid Search</a> · <a href="https://milvus.io/docs/hnsw.md">Milvus 索引</a> · <a href="https://docs.trychroma.com/docs/overview/introduction">Chroma</a> · <a href="https://docs.pinecone.io/guides/get-started/overview">Pinecone</a>。表中是候选筛选思路，支持范围以实际采用的版本与部署形态为准。</p>
+    </div></details><details><summary>展开细节 · 一次有说服力的 PoC 怎么做？</summary><div class="qa-body">
+    <p><strong>准备数据：</strong>选代表性语料和问题集，包含关键词、语义改写、长尾术语、强过滤、多租户以及最近更新／删除的资料。固定 Embedding、Chunk、距离度量、Top-K 和数据版本。</p>
+    <p><strong>公平比较：</strong>在明确的硬件／费用预算下，把各候选调到同一 ANN 召回目标，再比较延迟、QPS、内存／磁盘、构建耗时和成本；另外用标注问题验证业务检索与答案质量。必须说明是否包含网络、Embedding、重排和生成耗时。</p>
+    <p><strong>测试真实压力：</strong>分别测冷／热缓存、不同并发、过滤选择性以及持续写入删除。记录 P95／P99，验证更新可见性、删除不可召回、备份恢复和重建期间的服务情况。</p>
+    <div class="callout amber"><strong>过滤追问：</strong>如果先 ANN Top-K 再按权限／时间过滤，结果可能不足 K。要检查产品实际采用的过滤执行方式、标量索引、候选扩展或迭代扫描能力，在真实过滤条件下压测；无权限结果不能进入上下文或共享缓存。</div>
+    </div></details><details><summary>展开细节 · 面试里如何把选型说具体？</summary><div class="qa-body">
+    <p><strong>回答模板：</strong>“我们的规模是［向量条数／维度］，更新频率是［数值］，目标是［召回、P95、QPS、成本］。基于［已有技术栈／过滤／部署要求］选择 A、B 做 PoC，在同一质量目标下比较［指标］，最终选择 A；当［容量或性能条件］达到阈值时重新评估。”没有做过测试时，应明确说这是选型方案，不能编造项目结果。</p>
+    <p><strong>假设场景：</strong>已有 PG，百万条 768 维向量，业务需要 SQL 关联，可先评测 pgvector 与一个独立向量服务。如果 PG 达到质量和延迟目标且不影响交易负载，复用现有栈有意义；如果持续读写造成业务库压力，或扩容与隔离要求无法满足，再考虑独立服务。决定来自测量，而不是“百万级必须选谁”。</p>
+  </div></details></div></section>
+
 
   <!-- ════════════════════════════════════════ -->
   <section id="interview">
-    <p class="section-num">// 09</p>
+    <p class="section-num">// 11</p>
     <h2>面试高频问题</h2>
 
     <div class="qa-list">
+<details><summary>文档更新了，RAG 知识库如何更新？</summary><div class="qa-body">事件或扫描发现变更 → 文档 ID、版本和哈希识别差异 → 重新解析分块 → 复用未变输入的向量、重算变化块 → 同步正文、向量和 BM25 → 验证可检索后发布新版本 → 清理旧块与缓存。仅做 Upsert 不会自动删掉旧版本多余的 Chunk。任务需支持幂等、乱序保护和失败重试。详见<a href="#updates">第八节</a>。</div></details><details><summary>只改了一句话，需要重建整个知识库吗？</summary><div class="qa-body">通常不需要。重处理受影响的文档或可靠划定的章节，比较新旧块；边界、overlap、父块及 Embedding 输入都未变化的块可以复用向量。只改一个句子也可能影响多个块，不能简单按旧块序号覆盖。若改的是全局分块策略，则需要重建受影响语料的块与索引。</div></details><details><summary>更换 Embedding 模型，如何不停机迁移？</summary><div class="qa-body">新模型与旧模型即使维度相同也不保证同一向量空间。用新模型构建独立索引，处理构建期间的增量，评测后将查询模型和索引作为一组切换。保留旧版本供回滚，持续监控质量与延迟。双读比较时各用各自模型编码，不能直接混合比较两个模型的原始相似度分数。</div></details><details><summary>向量数据库为什么选这个，而不是另一个？</summary><div class="qa-body">先说明数据规模、维度、更新频率、过滤／混合检索需求、延迟和预算约束，再解释候选。用相同质量目标下的 P95／P99、QPS、内存、写入可见性及总成本支持结论，同时说明已有技术栈和扩容要求。不要把产品容量、精度或运维难度写成固定排名。参见<a href="#vectordb">第十节</a>。</div></details>
       <details>
         <summary>文本分块策略怎么选？生产环境推荐哪种？</summary>
         <div class="qa-body">
@@ -1059,7 +1052,7 @@
       <details>
         <summary>Reranking 用什么模型？Bi-Encoder 和 Cross-Encoder 有什么区别？</summary>
         <div class="qa-body">
-          <strong>Bi-Encoder</strong>（向量检索阶段）：Query 和 Document 分别编码成向量，用余弦相似度比较。速度快（O(1) 查询），但精度低，因为 Query 和 Doc 没有交互。<br><br>
+          <strong>Bi-Encoder</strong>（向量检索阶段）：Query 和 Document 分别编码成向量，用余弦相似度比较。文档向量可预计算，适合大规模召回；相关性建模缺少 Query 与 Doc 的逐 token 交互。检索耗时取决于索引、规模与参数，不能说是 O(1)。<br><br>
           <strong>Cross-Encoder</strong>（Reranking 阶段）：把 Query + Doc 拼接成一个输入，模型同时看到两者计算相关性。精度高，但无法预计算，只能对 Top-K 做精排。<br><br>
           开源首选 <strong>BGE-Reranker</strong>（BAAI 出品，中文效果好），商用首选 <strong>Cohere Rerank API</strong>。一般对 Top-50 做 Reranking，最终取 Top-5 送 LLM。
         </div>
@@ -1078,10 +1071,12 @@
       <details>
         <summary>向量数据库为什么用 ANN 而不是精确 KNN？</summary>
         <div class="qa-body">
-          百万量级向量做精确 KNN 是 O(N) 的，每次查询都要和所有向量计算距离，延迟不可接受（秒级甚至分钟级）。<br><br>
-          <strong>HNSW</strong>（Qdrant/Weaviate 默认）和 <strong>IVF-PQ</strong>（Milvus/FAISS）都是以小幅精度损失换取 O(log N) 甚至 O(1) 的查询延迟，实际查询时间在 10ms 以内。HNSW 的 Recall@10 通常能达到 95%+，生产上完全够用。
+          暴力精确检索需要与全部 N 条 d 维向量计算距离，距离计算成本约为 O(Nd)。是否满足延迟要求取决于规模、硬件与并发；小数据量、强过滤或 GPU 批处理时精确检索也可能合适。<br><br>
+          <strong>HNSW</strong> 和 <strong>IVF-PQ</strong> 都通过“只检查一部分候选”换取更低延迟，但它们不是无条件的 O(log N) 或 O(1)。实际延迟与向量规模、维度、数据分布、硬件、并发和索引参数有关，召回率也必须在自己的评测集上用 Recall@K、MRR 等指标验证。
         </div>
       </details>
+
+      <details><summary>HNSW、IVF、PQ 各解决什么问题？参数怎么调？</summary><div class="qa-body">HNSW 用多层图导航，IVF 先分桶再搜索，PQ 用码本压缩向量。IVF_FLAT 保留原始向量；IVF_PQ 增加量化压缩。<br><br>HNSW 的 M、efConstruction 影响建图，efSearch 影响查询；IVF 的 nlist 影响分桶，nprobe 控制查询桶数；PQ 的子空间数和编码位数决定存储与误差的权衡。先调查询参数比较召回—延迟曲线，再考虑重建参数。<br><br>数据库产品与索引算法分开选：产品决定服务能力，索引影响搜索路径和资源消耗。参见<a href="#indexes">第九节</a>。</div></details>
 
       <details>
         <summary>Hybrid Search 的 RRF 融合是怎么做的？</summary>

@@ -56,8 +56,7 @@ GEPA 还有一个硬前提：需要 o1/R1 这类推理模型的反思能力作�
 - **框架层（DSPy）最强**，v3.x 成熟
 - **算法层（GEPA）中等**，v0.1 还早期
 - **产品层（Hermes）最弱**，7 周数据不够，复利效应尚未显现
-
-最值得关注的长期风险是**权力转移**：随着产品层做大，Hermes 有动力反向侵蚀上游（就像 HuggingFace 从模型 hub 演化出了训练库，侵蚀了 PyTorch 的部分领地）。判断信号是：未来 Hermes 代码库是否出现 `hermes_optimizer` 或 `hermes_dsl` 这类内生抽象。
+![[AI客服技术架构分享_Decagon_Cresta_IntercomFin_.pptx]]gFace 从模型 hub 演化出了训练库，侵蚀了 PyTorch 的部分领地）。判断信号是：未来 Hermes 代码库是否出现 `hermes_optimizer` 或 `hermes_dsl` 这类内生抽象。
 
 ---
 

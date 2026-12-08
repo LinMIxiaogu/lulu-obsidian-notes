@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAG 完整讲解 — 从 Naive 到 Advanced</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:          #faf7f2;
+    --bg2:         #f4f0e8;
+    --bg3:         #ede8dc;
+    --border:      #d8d0c4;
+    --border2:     #b8b0a4;
+    --text:        #1a1612;
+    --text2:       #3d3830;
+    --text3:       #6b6356;
+    --teal:        #1a7a6a;
+    --teal-dim:    rgba(26,122,106,0.08);
+    --purple:      #6b35a8;
+    --purple-dim:  rgba(107,53,168,0.08);
+    --amber:       #b06000;
+    --amber-dim:   rgba(176,96,0,0.08);
+    --coral:       #c0392b;
+    --coral-dim:   rgba(192,57,43,0.08);
+    --blue:        #1a5fa8;
+    --blue-dim:    rgba(26,95,168,0.08);
+    --green:       #1a7a4a;
+    --green-dim:   rgba(26,122,74,0.08);
+    --accent:      #1a7a6a;
+    --mono: 'JetBrains Mono', monospace;
+    --serif: 'Noto Serif SC', serif;
+    --sans: 'Noto Sans SC', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.8;
+    font-weight: 400;
+  }
+  body::before {
+    content:'';
+    position:fixed; inset:0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='0.022'/%3E%3C/svg%3E");
+    pointer-events:none; z-index:0;
+  }
+
+  /* ── Header ── */
+  header {
+    background: var(--text);
+    border-bottom: 2px solid var(--text);
+    padding: 60px 0 48px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  header::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(255,255,255,0.04) 40px),
+      repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(255,255,255,0.04) 40px),
+      radial-gradient(ellipse 60% 40% at 50% 0%, rgba(180,120,60,0.18) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: rgba(255,255,255,0.45);
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+  h1 {
+    font-family: var(--serif);
+    font-size: clamp(28px, 5vw, 48px);
+    font-weight: 700;
+    line-height: 1.2;
+    color: #faf7f2;
+    margin-bottom: 16px;
+  }
+  h1 span { color: #d4a86a; }
+  .subtitle {
+    color: rgba(255,255,255,0.48);
+    font-size: 15px;
+    max-width: 500px;
+    margin: 0 auto;
+  }
+
+  /* ── Layout ── */
+  .page-layout {
+    display: flex;
+    align-items: flex-start;
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  /* ── Sidebar TOC ── */
+  nav.toc {
+    position: sticky;
+    top: 32px;
+    width: 220px;
+    flex-shrink: 0;
+    margin-right: 48px;
+    padding: 20px 0;
+  }
+  nav.toc .toc-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    color: var(--text3);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    padding-left: 12px;
+  }
+  nav.toc ol {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  nav.toc li { margin: 2px 0; }
+  nav.toc a {
+    display: block;
+    color: var(--text3);
+    text-decoration: none;
+    font-size: 13px;
+    line-height: 1.5;
+    padding: 6px 12px;
+    border-left: 2px solid transparent;
+    border-radius: 0 6px 6px 0;
+    transition: color 0.2s, border-color 0.2s, background 0.2s;
+  }
+  nav.toc a:hover { color: var(--text); background: var(--bg2); }
+  nav.toc a.active {
+    color: var(--teal);
+    border-left-color: var(--teal);
+    background: var(--teal-dim);
+  }
+  nav.toc .toc-star {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--teal);
+    opacity: 0.7;
+    margin-left: 4px;
+  }
+
+  /* ── Main content ── */
+  .main-content {
+    flex: 1;
+    min-width: 0;
+    padding-top: 8px;
+  }
+
+  /* ── Container (header only now) ── */
+  .container { max-width: 1140px; margin: 0 auto; padding: 0 24px; }
+
+  /* ── Sections ── */
+  section { margin: 72px 0; }
+  .section-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text3);
+    letter-spacing: 0.15em;
+    margin-bottom: 10px;
+  }
+  h2 {
+    font-family: var(--serif);
+    font-size: 26px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 8px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid var(--text);
+  }
+  h3 {
+    font-family: var(--serif);
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text);
+    margin: 32px 0 12px;
+  }
+  p { color: var(--text2); margin-bottom: 14px; }
+  strong { color: var(--text); font-weight: 500; }
+
+  /* ── Callout ── */
+  .callout {
+    border-left: 3px solid var(--teal);
+    background: var(--teal-dim);
+    border-radius: 0 8px 8px 0;
+    padding: 14px 18px;
+    margin: 20px 0;
+    font-size: 14px;
+    color: var(--text2);
+  }
+  .callout.purple { border-color: var(--purple); background: var(--purple-dim); }
+  .callout.amber { border-color: var(--amber); background: var(--amber-dim); }
+
+  /* ── Diagram wrapper ── */
+  .diagram-wrap {
+    background: var(--bg2);
+    border: 1.5px solid var(--border);
+    border-radius: 4px;
+    padding: 24px;
+    margin: 28px 0;
+    overflow-x: auto;
+  }
+  .diagram-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  /* ── SVG text styles ── */
+  .dsvg text { font-family: var(--sans); }
+  .dsvg .th { font-size: 13px; font-weight: 500; fill: var(--text); }
+  .dsvg .ts { font-size: 11px; font-weight: 300; fill: var(--text2); }
+  .dsvg .arr { stroke: var(--border2); fill: none; stroke-width: 1.2; }
+
+  /* ── Tag grid ── */
+  .tag-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+    margin: 20px 0;
+  }
+  .tag-card {
+    background: #fff;
+    border: 1.5px solid var(--border);
+    border-radius: 4px;
+    padding: 16px;
+    transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+  }
+  .tag-card:hover { border-color: var(--text); box-shadow: 3px 3px 0 var(--text); transform: translate(-1px,-1px); }
+  .tag-card .tag-name {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--teal);
+    margin-bottom: 6px;
+  }
+  .tag-card .tag-name.purple { color: var(--purple); }
+  .tag-card .tag-name.amber { color: var(--amber); }
+  .tag-card p { font-size: 13px; color: var(--text2); margin: 0; line-height: 1.6; }
+
+  /* ── Table ── */
+  .table-wrap { overflow-x: auto; margin: 20px 0; border: 1.5px solid var(--border); border-radius: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    background: var(--text);
+    color: var(--bg);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-weight: 500;
+    padding: 10px 14px;
+    text-align: left;
+    border-bottom: none;
+  }
+  td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--bg2);
+    color: var(--text2);
+    vertical-align: middle;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:nth-child(even) td { background: var(--bg2); }
+  tr:hover td { background: #eef4f2; }
+  .yes { color: var(--green); }
+  .no { color: var(--coral); }
+  .mid { color: var(--amber); }
+  .badge {
+    display: inline-block;
+    font-size: 10px;
+    font-family: var(--mono);
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-weight: 500;
+  }
+  .badge.rec { background: var(--green-dim); color: var(--green); border: 1px solid rgba(26,122,74,0.3); }
+  .badge.warn { background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(176,96,0,0.3); }
+
+  /* ── Interview Q&A ── */
+  .qa-list { margin: 20px 0; }
+  details {
+    background: #fff;
+    border: 1.5px solid var(--border);
+    border-radius: 4px;
+    margin-bottom: 10px;
+    overflow: hidden;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  details[open] { border-color: var(--text); box-shadow: 3px 3px 0 var(--text); }
+  summary {
+    padding: 16px 20px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    user-select: none;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::before {
+    content: 'Q';
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--bg);
+    background: var(--teal);
+    padding: 2px 6px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+  summary::after {
+    content: '+';
+    margin-left: auto;
+    color: var(--text3);
+    font-size: 18px;
+    font-weight: 300;
+    transition: transform 0.2s;
+  }
+  details[open] summary::after { transform: rotate(45deg); }
+  .qa-body {
+    padding: 0 20px 18px;
+    font-size: 14px;
+    color: var(--text2);
+    line-height: 1.75;
+    border-top: 1px solid var(--border);
+    margin-top: 0;
+    padding-top: 14px;
+    background: var(--bg2);
+  }
+
+  /* ── Footer ── */
+  footer {
+    border-top: 2px solid var(--text);
+    padding: 32px 0;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text3);
+    letter-spacing: 0.1em;
+    margin-top: 80px;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 760px) {
+    header { padding: 44px 0 36px; }
+    .container,
+    .page-layout { padding-left: 18px; padding-right: 18px; }
+    .page-layout { display: block; }
+    nav.toc { display: none; }
+    .main-content { width: 100%; }
+    section { margin: 52px 0; }
+    .diagram-wrap { padding: 16px; }
+    summary { padding: 14px 16px; }
+    .qa-body { padding: 14px 16px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="container">
+    <p class="eyebrow">面试 · 技术讲解</p>
+    <h1>RAG <span>完整讲解</span></h1>
+    <p class="subtitle">从 Naive RAG 到 Advanced RAG，贯通知识库更新、向量索引与数据库选型</p>
+  </div>
+</header>
+
+<div class="page-layout">
+
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <ol>
+      <li><a href="#naive" class="active">一、Naive RAG</a></li>
+      <li><a href="#advanced">二、Advanced RAG</a></li>
+      <li><a href="#chunking">三、文本分块技术<span class="toc-star">★</span></a></li>
+      <li><a href="#pre">四、前处理优化</a></li>
+      <li><a href="#routing">五、查询路由<span class="toc-star">★</span></a></li>
+      <li><a href="#post">六、后处理优化</a></li>
+      <li><a href="#crag">七、Corrective RAG<span class="toc-star">★</span></a></li>
+      <li><a href="#updates">八、文档更新与同步</a></li>
+      <li><a href="#indexes">九、HNSW / IVF / PQ</a></li>
+      <li><a href="#vectordb">十、向量数据库选型</a></li>
+      <li><a href="#interview">十一、面试高频问题</a></li>
+    </ol>
+  </nav>
+
+  <div class="main-content">
+
+  <!-- ════════════════════════════════════════ -->
+  <section id="naive">
+    <p class="section-num">// 01</p>
+    <h2>Naive RAG — 基础流程</h2>
+
+    <p>原始 RAG 分两个阶段：<strong>离线索引（Indexing）</strong>和<strong>在线检索生成（Retrieval + Generation）</strong>。</p>
+
+    <div class="diagram-wrap">
+      <div class="diagram-label">Pipeline Overview</div>
+      <svg class="dsvg" width="100%" viewBox="0 0 780 340" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="#8a8278" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="#1a7a6a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+
+        <!-- 分割线 -->
+        <line x1="390" y1="10" x2="390" y2="330" stroke="#d8d0c4" stroke-width="1" stroke-dasharray="5 4"/>
+        <text x="195" y="22" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:10px;fill:#3a3a45;letter-spacing:0.12em;text-transform:uppercase">离线索引阶段</text>
+        <text x="585" y="22" text-anchor="middle" style="font-family:'JetBrains Mono',monospace;font-size:10px;fill:#3a3a45;letter-spacing:0.12em;text-transform:uppercase">在线检索生成阶段</text>
+
+        <!-- LEFT: Indexing -->
+        <!-- 原始文档 -->
+        <rect x="100" y="40" width="190" height="46" rx="8" fill="#f4f0e8" stroke="#d8d0c4" stroke-width="1"/>
+        <text class="th" x="195" y="60" text-anchor="middle" dominant-baseline="central">原始文档</text>
+        <text class="ts" x="195" y="77" text-anchor="middle" dominant-baseline="central">PDF / TXT / HTML</text>
+
+        <line x1="195" y1="86" x2="195" y2="116" stroke="#b8b0a4" stroke-width="1" marker-end="url(#arr1)"/>
+
+        <!-- 文档切分 -->
+        <rect x="100" y="116" width="190" height="46" rx="8" fill="#eef8f4" stroke="#1a7a6a" stroke-width="1" stroke-opacity="0.4"/>
+        <text class="th" x="195" y="136" text-anchor="middle" dominant-baseline="central" style="fill:#2dd4bf">文档切分</text>
+        <text class="ts" x="195" y="153" text-anchor="middle" dominant-baseline="central">Chunking</text>
+
+        <line x1="195" y1="162" x2="195" y2="192" stroke="#b8b0a4" stroke-width="1" marker-end="url(#arr1)"/>
+
+        <!-- Embedding -->
+        <rect x="100" y="192" width="190" height="46" rx="8" fill="#f4eefb" stroke="#a78bfa" stroke-width="1" stroke-opacity="0.4"/>
+        <text class="th" x="195" y="212" text-anchor="middle" dominant-baseline="central" style="fill:#a78bfa">向量化</text>
+        <text class="ts" x="195" y="229" text-anchor="middle" dominant-baseline="central">Embedding Model</text>
+
+        <line x1="195" y1="238" x2="195" y2="268" stroke="#b8b0a4" stroke-width="1" marker-end="url(#arr1)"/>
+
+        <!-- 向量数据库 -->
+        <rect x="100" y="268" width="190" height="46" rx="8" fill="#eef4fc" stroke="#60a5fa" stroke-width="1" stroke-opacity="0.4"/>
+        <text class="th" x="195" y="288" text-anchor="middle" dominant-baseline="central" style="fill:#60a5fa">向量数据库</text>
+        <text class="ts" x="195" y="305" text-anchor="middle" dominant-baseline="central">Vector DB</text>
+
+        <!-- RIGHT: Retrieval + Generation -->
+        <!-- 用户提问 -->
+        <rect x="490" y="40" width="190" height="46" rx="8" fill="#fdf6e8" stroke="#fbbf24" stroke-width="1" stroke-opacity="0.4"/>
+        <text class="th" x="585" y="60" text-anchor="middle" dominant-baseline="central" style="fill:#fbbf24">用户提问</text>
+        <text class="ts" x="585" y="77" text-anchor="middle" dominant-baseline="central">User Query</text>
+
+        <line x1="585" y1="86" x2="585" y2="116" stroke="#b8b0a4" stroke-width="1" marker-end="url(#arr1)"/>
+
+        <!-- Query Embedding -->
+        <rect x="490" y="116" width="190" height="46" rx="8" fill="#f4eefb" stroke="#a78bfa" stroke-width="1" stroke-opacity="0.4"/>
+        <text class="th" x="585" y="136" text-anchor="middle" dominant-baseline="central" style="fill:#a78bfa">Query 向量化</text>
+        <text class="ts" x="585" y="153" text-anchor="middle" dominant-baseline="central">同一个 Embedding 模型</text>
+
+        <line x1="585" y1="162" x2="585" y2="192" stroke="#b8b0a4" stroke-width="1" marker-end="url(#arr1)"/>
+
+        <!-- ANN检索 -->
+        <rect x="490" y="192" width="190" height="46" rx="8" fill="#eef4fc" stroke="#60a5fa" stroke-width="1" stroke-opacity="0.4"/>
+        <text class="th" x="585" y="212" text-anchor="middle" dominant-baseline="central" style="fill:#60a5fa">ANN 检索</text>
+        <text class="ts" x="585" y="229" text-anchor="middle" dominant-baseline="central">Top-K 召回</text>
+
+        <!-- 向量DB → ANN 虚线 -->
+        <path d="M290 291 Q390 291 390 215 Q390 215 490 215" fill="none" stroke="#1a7a6a" stroke-width="1" stroke-dasharray="4 3" stroke-opacity="0.5" marker-end="url(#arr-teal)"/>
+        <text x="390" y="248" text-anchor="middle" style="font-size:10px;fill:#2a5a54;font-family:'Noto Sans SC',sans-serif">检索</text>
+
+        <line x1="585" y1="238" x2="585" y2="268" stroke="#b8b0a4" stroke-width="1" marker-end="url(#arr1)"/>
+
+        <!-- 构造Prompt -->
+        <rect x="490" y="268" width="190" height="46" rx="8" fill="#eef8f4" stroke="#1a7a6a" stroke-width="1" stroke-opacity="0.4"/>
+        <text class="th" x="585" y="288" text-anchor="middle" dominant-baseline="central" style="fill:#2dd4bf">构造 Prompt</text>
+        <text class="ts" x="585" y="305" text-anchor="middle" dominant-baseline="central">Query + Context 拼接</text>
+
+        <!-- LLM生成在右边外部 -->
+        <!-- 在下方添加 LLM -->
+      </svg>
+    </div>
+
+    <div class="callout">
+      <strong>核心痛点：</strong>Chunking 边界粗暴切断语义 · 纯向量检索漏掉关键词精确匹配 · Top-K 噪声 Chunk 直接喂给 LLM · 没有利用文档层级结构
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════ -->
+  <section id="advanced">
+    <p class="section-num">// 02</p>
+    <h2>Advanced RAG — 三层优化框架</h2>
+    <p>Advanced RAG 在 Naive RAG 的基础上，在<strong>检索前</strong>和<strong>检索后</strong>都增加了处理步骤，形成三层结构。</p>
+
+    <div class="diagram-wrap">
+      <div class="diagram-label">Advanced RAG Overview</div>
+      <svg class="dsvg" width="100%" viewBox="0 0 780 100" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="#8a8278" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+        <rect x="20" y="20" width="200" height="60" rx="10" fill="#eef8f4" stroke="#1a7a6a" stroke-width="1" stroke-opacity="0.5"/>
+        <text style="font-size:13px;font-weight:500;fill:#2dd4bf;font-family:'Noto Sans SC',sans-serif" x="120" y="47" text-anchor="middle" dominant-baseline="central">前处理优化</text>
+        <text style="font-size:11px;fill:#5c7a76;font-family:'JetBrains Mono',monospace" x="120" y="65" text-anchor="middle" dominant-baseline="central">Pre-Retrieval</text>
+        <line x1="220" y1="50" x2="270" y2="50" stroke="#b8b0a4" stroke-width="1" marker-end="url(#arr2)"/>
+        <rect x="270" y="20" width="240" height="60" rx="10" fill="#fdf6e8" stroke="#fbbf24" stroke-width="1" stroke-opacity="0.5"/>
+        <text style="font-size:13px;font-weight:500;fill:#fbbf24;font-family:'Noto Sans SC',sans-serif" x="390" y="47" text-anchor="middle" dominant-baseline="central">向量检索核心</text>
+        <text style="font-size:11px;fill:#6a5a30;font-family:'JetBrains Mono',monospace" x="390" y="65" text-anchor="middle" dominant-baseline="central">ANN · BM25 · Hybrid</text>
+        <line x1="510" y1="50" x2="560" y2="50" stroke="#b8b0a4" stroke-width="1" marker-end="url(#arr2)"/>
+        <rect x="560" y="20" width="200" height="60" rx="10" fill="#f4eefb" stroke="#a78bfa" stroke-width="1" stroke-opacity="0.5"/>
+        <text style="font-size:13px;font-weight:500;fill:#a78bfa;font-family:'Noto Sans SC',sans-serif" x="660" y="47" text-anchor="middle" dominant-baseline="central">后处理优化</text>
+        <text style="font-size:11px;fill:#5a4a7a;font-family:'JetBrains Mono',monospace" x="660" y="65" text-anchor="middle" dominant-baseline="central">Post-Retrieval</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════ -->
+  <section id="chunking">
+    <p class="section-num">// 03 ★ 面试高频</p>
+    <h2>文本分块技术</h2>
+    <p>分块是 RAG 最基础也最容易被忽视的环节。面试常问：<strong>"你们的 Chunk 策略是什么？为什么这样选？"</strong></p>
+
+    <h3>为什么不能直接固定字数切？</h3>
+    <p>固定字数切割会在句子中间截断，导致单个 Chunk 语义不完整，向量化后语义稀释，检索命中率下降。更严重的是会把同一个知识点切成两半，两个 Chunk 都召回不到完整信息。</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>分块方法</th><th>核心原理</th><th>优点</th><th>缺点</th><th>推荐场景</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>固定字符</strong><br><span style="font-size:11px;color:var(--text3)">CharacterTextSplitter</span></td>
+            <td>按字数硬切，加 overlap 缓解</td>
+            <td class="yes">实现最简单</td>
+            <td class="no">容易截断语义</td>
+            <td>快速验证原型</td>
+          </tr>
+          <tr>
+            <td><strong>递归字符</strong><br><span style="font-size:11px;color:var(--text3)">RecursiveCharacterTextSplitter</span></td>
+            <td>按段落→句子→词依次尝试切割，优先保持完整性</td>
+            <td class="yes">通用性强，语义完整</td>
+            <td>需调 chunk_size 参数</td>
+            <td><span class="badge rec">默认首选</span></td>
+          </tr>
+          <tr>
+            <td><strong>语义分块</strong><br><span style="font-size:11px;color:var(--text3)">SemanticSplitter</span></td>
+            <td>用 Embedding 计算相邻句相似度，相似度骤降处切割</td>
+            <td class="yes">每块一个完整主题</td>
+            <td class="no">速度慢，需调阈值</td>
+            <td>文档主题边界清晰时</td>
+          </tr>
+          <tr>
+            <td><strong>Agentic 分块</strong><br><span style="font-size:11px;color:var(--text3)">LLM-Based</span></td>
+            <td>让 LLM 理解内容后判断最佳切割边界</td>
+            <td class="yes">质量最高，最像人类</td>
+            <td class="no">成本最高，速度最慢</td>
+            <td>高价值文档离线处理</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>父子文档索引 — 面试必考</h3>
+    <p>这是目前生产环境最推荐的策略，解决了"检索精度"和"上下文完整性"的矛盾。</p>
+
+    <div class="diagram-wrap">
+      <div class="diagram-label">Parent-Child Index Strategy</div>
+      <svg class="dsvg" width="100%" viewBox="0 0 780 200" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr-pc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="#8a8278" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="#1a7a4a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+
+        <!-- 父文档 -->
+        <rect x="20" y="20" width="200" height="160" rx="10" fill="#fdf6e8" stroke="#1a7a4a" stroke-width="1" stroke-opacity="0.4"/>
+        <text style="font-size:12px;font-weight:500;fill:#4ade80;font-family:'Noto Sans SC',sans-serif" x="120" y="44" text-anchor="middle">父文档（大 Chunk）</text>
+        <text style="font-size:10px;fill:#5c7a56;font-family:'JetBrains Mono',monospace" x="120" y="60" text-anchor="middle">512 tokens</text>
+        <!-- 子块示意 -->
+        <rect x="36" y="72" width="168" height="28" rx="5" fill="#eef8f4" stroke="#1a7a4a" stroke-width="0.5" stroke-opacity="0.3"/>
+        <text style="font-size:11px;fill:#6a9a66;font-family:'Noto Sans SC',sans-serif" x="120" y="90" text-anchor="middle">子块 A（128 tokens）</text>
+        <rect x="36" y="106" width="168" height="28" rx="5" fill="#eef8f4" stroke="#1a7a4a" stroke-width="0.5" stroke-opacity="0.3"/>
+        <text style="font-size:11px;fill:#6a9a66;font-family:'Noto Sans SC',sans-serif" x="120" y="124" text-anchor="middle">子块 B（128 tokens）</text>
+        <rect x="36" y="140" width="168" height="28" rx="5" fill="#eef8f4" stroke="#1a7a4a" stroke-width="0.5" stroke-opacity="0.3"/>
+        <text style="font-size:11px;fill:#6a9a66;font-family:'Noto Sans SC',sans-serif" x="120" y="158" text-anchor="middle">子块 C（128 tokens）</text>
+
+        <!-- 步骤1 -->
+        <text style="font-size:11px;fill:#fbbf24;font-family:'JetBrains Mono',monospace" x="260" y="80" text-anchor="middle">① 检索阶段</text>
+        <text style="font-size:11px;fill:#9a9891;font-family:'Noto Sans SC',sans-serif" x="260" y="98" text-anchor="middle">用小子块向量检索</text>
+        <text style="font-size:11px;fill:#9a9891;font-family:'Noto Sans SC',sans-serif" x="260" y="114" text-anchor="middle">特征鲜明，命中精准</text>
+
+        <line x1="220" y1="120" x2="350" y2="120" stroke="#fbbf24" stroke-width="1" stroke-opacity="0.6" marker-end="url(#arr-pc)"/>
+
+        <!-- 向量库 -->
+        <rect x="350" y="96" width="130" height="48" rx="8" fill="#fdf6e8" stroke="#fbbf24" stroke-width="1" stroke-opacity="0.4"/>
+        <text style="font-size:12px;font-weight:500;fill:#fbbf24;font-family:'Noto Sans SC',sans-serif" x="415" y="116" text-anchor="middle">向量库</text>
+        <text style="font-size:10px;fill:#6a5a30;font-family:'JetBrains Mono',monospace" x="415" y="134" text-anchor="middle">子块向量索引</text>
+
+        <!-- 步骤2 -->
+        <line x1="480" y1="120" x2="540" y2="120" stroke="#1a7a4a" stroke-width="1" stroke-opacity="0.6" marker-end="url(#arr-green)"/>
+        <text style="font-size:11px;fill:#4ade80;font-family:'JetBrains Mono',monospace" x="510" y="112" text-anchor="middle">② 回溯</text>
+
+        <!-- LLM输入 -->
+        <rect x="540" y="60" width="200" height="120" rx="10" fill="#eef8f4" stroke="#1a7a6a" stroke-width="1" stroke-opacity="0.4"/>
+        <text style="font-size:12px;font-weight:500;fill:#2dd4bf;font-family:'Noto Sans SC',sans-serif" x="640" y="86" text-anchor="middle">送给 LLM</text>
+        <text style="font-size:10px;fill:#5c7a76;font-family:'JetBrains Mono',monospace" x="640" y="104" text-anchor="middle">返回完整父文档</text>
+        <text style="font-size:11px;fill:#9a9891;font-family:'Noto Sans SC',sans-serif" x="640" y="128" text-anchor="middle">上下文完整</text>
+        <text style="font-size:11px;fill:#9a9891;font-family:'Noto Sans SC',sans-serif" x="640" y="148" text-anchor="middle">逻辑连贯</text>
+      </svg>
+    </div>
+
+    <div class="callout">
+      <strong>一句话记住：</strong>用小 Chunk（128 token）做向量检索保证精准，命中后自动回溯返回父 Chunk（512 token）给 LLM 保证完整。检索粒度和生成粒度解耦。
+    </div>
+
+    <h3>索引策略对比</h3>
+    <div class="tag-grid">
+      <div class="tag-card">
+        <div class="tag-name">滑动窗口索引</div>
+        <p>每个 Chunk 与前后 Chunk 有重叠（overlap），防止跨句代词（"它"、"这个"）丢失指代对象。解决语义断裂问题。</p>
+      </div>
+      <div class="tag-card">
+        <div class="tag-name">元数据过滤索引</div>
+        <p>Chunk 附带文件名、页码、时间等元数据。检索时先用元数据硬过滤（如"只看2024年财报"），缩小候选范围后再做向量搜索。</p>
+      </div>
+      <div class="tag-card">
+        <div class="tag-name">层级摘要索引</div>
+        <p>先生成章节摘要作为上层节点，具体文本块挂在下层。检索时先匹配摘要定位章节，再深入检索细节。适合大规模文档集。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════ -->
+  <section id="pre">
+    <p class="section-num">// 04</p>
+    <h2>前处理优化（Pre-Retrieval）</h2>
+    <p>目标是让<strong>送进检索系统的 Query</strong> 和<strong>存进向量库的内容</strong>质量更高。</p>
+
+    <div class="tag-grid">
+      <div class="tag-card">
+        <div class="tag-name">① 分块策略 Chunking</div>
+        <p>固定大小 + 重叠滑窗（chunk_size=512，overlap=50）防止语义截断；语义分块按句子/段落边界切割；<strong>Small-to-Big</strong>：检索用小 Chunk，喂 LLM 时返回父节点大 Chunk。</p>
+      </div>
+      <div class="tag-card">
+        <div class="tag-name">② Query 改写 Rewriting</div>
+        <p><strong>Multi-Query</strong>：一个问题改写成 3-5 个不同表述，分别检索后合并去重。<strong>Step-back Prompting</strong>：把具体问题抽象成上位问题，先检索背景知识。</p>
+      </div>
+      <div class="tag-card">
+        <div class="tag-name">③ HyDE 假设文档</div>
+        <p>先让 LLM 基于 Query 生成一段"假设性答案文档"，用假文档向量去做检索，而不是用原始 Query。假文档向量分布比 Query 向量更接近真实答案。<strong>面试必考。</strong></p>
+      </div>
+      <div class="tag-card">
+        <div class="tag-name">④ 元数据 + 层级索引</div>
+        <p>给 Chunk 附元数据（文档来源、章节、时间），检索时先硬过滤缩小范围，再做向量排序。层级索引（父文档→子 Chunk）让召回更灵活。</p>
+      </div>
+      <div class="tag-card">
+        <div class="tag-name">⑤ 混合检索 Hybrid Search</div>
+        <p>稠密向量检索（ANN，语义相似）+ 稀疏检索（BM25，关键词精确）并行，用 <strong>RRF（Reciprocal Rank Fusion）</strong>融合排序。目前工业界最主流方案。</p>
+      </div>
+    </div>
+
+    <div class="callout amber">
+      <strong>HyDE 核心思路：</strong>用户 Query "Python 如何处理并发？" → LLM 生成假设答案："Python 处理并发主要通过 asyncio…" → 用这段假文档向量检索，命中率远高于直接用 Query 检索。
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════ -->
+  <section id="routing">
+    <p class="section-num">// 05 ★ 面试高频</p>
+    <h2>查询路由（Query Routing）</h2>
+    <p>面试常问："如果系统里同时有向量库、关系型数据库、图数据库，Query 进来怎么决定去哪查？"这就是查询路由，分两种思路。</p>
+
+    <div class="diagram-wrap">
+      <div class="diagram-label">逻辑路由 vs 语义路由</div>
+      <svg class="dsvg" width="100%" viewBox="0 0 780 220" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr-r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="#8a8278" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="arr-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="#a78bfa" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="arr-amber2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="#fbbf24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+
+        <!-- 分割线 -->
+        <line x1="390" y1="10" x2="390" y2="210" stroke="#d8d0c4" stroke-width="1" stroke-dasharray="4 4"/>
+
+        <!-- LEFT: 逻辑路由 -->
+        <text style="font-size:12px;font-weight:500;fill:#fbbf24;font-family:'Noto Sans SC',sans-serif" x="195" y="24" text-anchor="middle">逻辑路由（Logical Routing）</text>
+        <text style="font-size:10px;fill:#6a5a30;font-family:'JetBrains Mono',monospace" x="195" y="38" text-anchor="middle">LLM 理解意图 → 选数据源</text>
+
+        <!-- Query -->
+        <rect x="20" y="56" width="80" height="36" rx="6" fill="#fdf6e8" stroke="#fbbf24" stroke-width="0.8" stroke-opacity="0.5"/>
+        <text style="font-size:11px;fill:#fbbf24;font-family:'Noto Sans SC',sans-serif" x="60" y="78" text-anchor="middle">用户 Query</text>
+
+        <!-- LLM分类 -->
+        <rect x="130" y="56" width="100" height="36" rx="6" fill="#f4eefb" stroke="#a78bfa" stroke-width="0.8" stroke-opacity="0.5"/>
+        <text style="font-size:11px;fill:#a78bfa;font-family:'Noto Sans SC',sans-serif" x="180" y="70" text-anchor="middle">LLM 分类</text>
+        <text style="font-size:9px;fill:#5a4a7a;font-family:'JetBrains Mono',monospace" x="180" y="84" text-anchor="middle">structured output</text>
+
+        <line x1="100" y1="74" x2="128" y2="74" stroke="#fbbf24" stroke-width="1" stroke-opacity="0.6" marker-end="url(#arr-r)"/>
+
+        <!-- 三个目标 -->
+        <rect x="260" y="40" width="110" height="28" rx="5" fill="#eef4fc" stroke="#60a5fa" stroke-width="0.8" stroke-opacity="0.4"/>
+        <text style="font-size:11px;fill:#60a5fa;font-family:'Noto Sans SC',sans-serif" x="315" y="58" text-anchor="middle">向量库</text>
+
+        <rect x="260" y="76" width="110" height="28" rx="5" fill="#eef8f4" stroke="#1a7a6a" stroke-width="0.8" stroke-opacity="0.4"/>
+        <text style="font-size:11px;fill:#2dd4bf;font-family:'Noto Sans SC',sans-serif" x="315" y="94" text-anchor="middle">关系型 DB (SQL)</text>
+
+        <rect x="260" y="112" width="110" height="28" rx="5" fill="#fdf0f5" stroke="#fb7185" stroke-width="0.8" stroke-opacity="0.4"/>
+        <text style="font-size:11px;fill:#fb7185;font-family:'Noto Sans SC',sans-serif" x="315" y="130" text-anchor="middle">图数据库</text>
+
+        <line x1="230" y1="70" x2="258" y2="54" stroke="#a78bfa" stroke-width="0.8" stroke-opacity="0.5" marker-end="url(#arr-r)"/>
+        <line x1="230" y1="74" x2="258" y2="90" stroke="#a78bfa" stroke-width="0.8" stroke-opacity="0.5" marker-end="url(#arr-r)"/>
+        <line x1="230" y1="78" x2="258" y2="126" stroke="#a78bfa" stroke-width="0.8" stroke-opacity="0.5" marker-end="url(#arr-r)"/>
+
+        <text style="font-size:10px;fill:#5c5a56;font-family:'Noto Sans SC',sans-serif" x="195" y="170" text-anchor="middle">适合：数据源差异大、需要推理判断的场景</text>
+        <text style="font-size:10px;fill:#5c5a56;font-family:'Noto Sans SC',sans-serif" x="195" y="186" text-anchor="middle">缺点：多一次 LLM 调用，有延迟</text>
+
+        <!-- RIGHT: 语义路由 -->
+        <text style="font-size:12px;font-weight:500;fill:#2dd4bf;font-family:'Noto Sans SC',sans-serif" x="585" y="24" text-anchor="middle">语义路由（Semantic Routing）</text>
+        <text style="font-size:10px;fill:#3a7a76;font-family:'JetBrains Mono',monospace" x="585" y="38" text-anchor="middle">向量相似度 → 匹配最近 Prompt 模板</text>
+
+        <!-- Query -->
+        <rect x="410" y="56" width="80" height="36" rx="6" fill="#fdf6e8" stroke="#fbbf24" stroke-width="0.8" stroke-opacity="0.5"/>
+        <text style="font-size:11px;fill:#fbbf24;font-family:'Noto Sans SC',sans-serif" x="450" y="78" text-anchor="middle">用户 Query</text>
+
+        <!-- Embed -->
+        <rect x="516" y="56" width="80" height="36" rx="6" fill="#f4eefb" stroke="#a78bfa" stroke-width="0.8" stroke-opacity="0.5"/>
+        <text style="font-size:11px;fill:#a78bfa;font-family:'Noto Sans SC',sans-serif" x="556" y="78" text-anchor="middle">向量化</text>
+
+        <line x1="490" y1="74" x2="514" y2="74" stroke="#fbbf24" stroke-width="1" stroke-opacity="0.6" marker-end="url(#arr-r)"/>
+
+        <!-- 相似度匹配 -->
+        <rect x="620" y="40" width="130" height="28" rx="5" fill="#eef8f4" stroke="#1a7a6a" stroke-width="0.8" stroke-opacity="0.4"/>
+        <text style="font-size:11px;fill:#2dd4bf;font-family:'Noto Sans SC',sans-serif" x="685" y="58" text-anchor="middle">Prompt 模板 A</text>
+
+        <rect x="620" y="76" width="130" height="28" rx="5" fill="#fdf6e8" stroke="#1a7a4a" stroke-width="1.5" stroke-opacity="0.6"/>
+        <text style="font-size:11px;fill:#4ade80;font-family:'Noto Sans SC',sans-serif" x="685" y="94" text-anchor="middle">Prompt 模板 B ✓</text>
+
+        <rect x="620" y="112" width="130" height="28" rx="5" fill="#eef8f4" stroke="#1a7a6a" stroke-width="0.8" stroke-opacity="0.4"/>
+        <text style="font-size:11px;fill:#2dd4bf;font-family:'Noto Sans SC',sans-serif" x="685" y="130" text-anchor="middle">Prompt 模板 C</text>
+
+        <line x1="596" y1="68" x2="618" y2="54" stroke="#a78bfa" stroke-width="0.8" stroke-opacity="0.5" marker-end="url(#arr-r)"/>
+        <line x1="596" y1="74" x2="618" y2="90" stroke="#1a7a4a" stroke-width="1.2" stroke-opacity="0.8" marker-end="url(#arr-r)"/>
+        <line x1="596" y1="80" x2="618" y2="126" stroke="#a78bfa" stroke-width="0.8" stroke-opacity="0.5" marker-end="url(#arr-r)"/>
+
+        <text style="font-size:10px;fill:#5c5a56;font-family:'Noto Sans SC',sans-serif" x="585" y="170" text-anchor="middle">适合：问题类型固定、延迟敏感的场景</text>
+        <text style="font-size:10px;fill:#5c5a56;font-family:'Noto Sans SC',sans-serif" x="585" y="186" text-anchor="middle">缺点：需要预先设计好 Prompt 模板库</text>
+      </svg>
+    </div>
+
+    <div class="tag-grid" style="grid-template-columns:1fr 1fr">
+      <div class="tag-card">
+        <div class="tag-name amber">逻辑路由</div>
+        <p>让 LLM 分析 Query 意图，输出结构化指令（如 JSON）指定查询哪个数据源。灵活但有额外 LLM 调用开销。<br><br>典型场景：同一个问题可能走 SQL（查订单数据）或向量库（查政策文档）。</p>
+      </div>
+      <div class="tag-card">
+        <div class="tag-name">语义路由</div>
+        <p>预先准备多套 Prompt 模板并向量化，Query 进来后直接算与各模板的相似度，选最近的模板路径。无需 LLM 推理，速度快。<br><br>典型场景：客服系统区分"退款咨询"vs"技术支持"vs"产品查询"。</p>
+      </div>
+    </div>
+
+    <div class="callout purple">
+      <strong>面试回答套路：</strong>先说"路由解决的是多数据源分发问题"，再对比两种方案的 trade-off——逻辑路由灵活但慢，语义路由快但需要预设模板。根据延迟要求和场景复杂度选择。
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════ -->
+  <section id="post">
+    <p class="section-num">// 06</p>
+    <h2>后处理优化（Post-Retrieval）</h2>
+    <p>目标是<strong>过滤召回的噪声</strong>，让真正相关的内容以最佳方式送给 LLM。</p>
+
+    <div class="tag-grid">
+      <div class="tag-card">
+        <div class="tag-name purple">① 重排序 Reranking</div>
+        <p>召回 Top-K 后用 <strong>Cross-Encoder</strong>（BGE-Reranker、Cohere Rerank）精排。Bi-Encoder 速度快但粗糙；Cross-Encoder 把 Query+Chunk 拼一起算相关性，精度高但慢，只用于精排阶段。</p>
+      </div>
+      <div class="tag-card">
+        <div class="tag-name purple">② 上下文压缩</div>
+        <p>Chunk 中只有部分内容和 Query 相关，用小模型把无关内容压缩掉，降低 LLM 输入长度，减少噪声干扰，节省 Token 成本。</p>
+      </div>
+      <div class="tag-card">
+        <div class="tag-name purple">③ Lost in the Middle</div>
+        <p>研究表明 LLM 对 Prompt 中间部分遗忘率高。最相关的 Chunk 应放在<strong>开头和结尾</strong>，而不是顺序堆叠。</p>
+      </div>
+      <div class="tag-card">
+        <div class="tag-name purple">④ Self-RAG</div>
+        <p>LLM 在生成时自我反思：这段 Context 是否和 Query 相关？生成的答案有没有幻觉？通过特殊 Token 控制是否需要继续检索。</p>
+      </div>
+      <div class="tag-card">
+        <div class="tag-name purple">⑤ Corrective RAG</div>
+        <p>检索质量低于阈值时自动回退，触发 Web Search 或扩展检索策略，保证 LLM 有足够好的 Context。</p>
+      </div>
+      <div class="tag-card">
+        <div class="tag-name purple">⑥ 引用溯源 Citation</div>
+        <p>生成答案时同时输出每句话对应的 Chunk 来源，便于用户核实，减少幻觉信任风险。Grounding 是 RAG 生产化的必选项。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════ -->
+  <section id="crag">
+    <p class="section-num">// 07 ★ 面试高频</p>
+    <h2>Corrective RAG 详解</h2>
+    <p>原版 HTML 里 Corrective RAG 只有一句话。面试如果问到"当检索结果质量很差时你怎么处理？"，能说清楚这三条路径会非常加分。</p>
+
+    <h3>核心思路：先评估，再分路径</h3>
+    <p>在把检索到的文档送给 LLM 之前，先用一个<strong>轻量级评估器</strong>判断文档质量，然后根据质量结果走不同处理路径。</p>
+
+    <div class="diagram-wrap">
+      <div class="diagram-label">Corrective RAG — 三路径流程</div>
+      <svg class="dsvg" width="100%" viewBox="0 0 780 280" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr-crag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="#8a8278" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="arr-green2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="#1a7a4a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="arr-amber3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="#fbbf24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="#fb7185" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+
+        <!-- 检索结果 -->
+        <rect x="20" y="110" width="120" height="50" rx="8" fill="#f4f0e8" stroke="#b8b0a4" stroke-width="1"/>
+        <text style="font-size:12px;font-weight:500;fill:#e8e6e0;font-family:'Noto Sans SC',sans-serif" x="80" y="131" text-anchor="middle">检索文档</text>
+        <text style="font-size:10px;fill:#5c5a56;font-family:'JetBrains Mono',monospace" x="80" y="149" text-anchor="middle">Top-K chunks</text>
+
+        <line x1="140" y1="135" x2="175" y2="135" stroke="#b8b0a4" stroke-width="1" marker-end="url(#arr-crag)"/>
+
+        <!-- 评估器 -->
+        <rect x="175" y="110" width="120" height="50" rx="8" fill="#f4eefb" stroke="#a78bfa" stroke-width="1" stroke-opacity="0.6"/>
+        <text style="font-size:12px;font-weight:500;fill:#a78bfa;font-family:'Noto Sans SC',sans-serif" x="235" y="131" text-anchor="middle">质量评估器</text>
+        <text style="font-size:10px;fill:#5a4a7a;font-family:'JetBrains Mono',monospace" x="235" y="149" text-anchor="middle">Retrieval Evaluator</text>
+
+        <!-- 三条分支线 -->
+        <line x1="295" y1="120" x2="360" y2="60" stroke="#1a7a4a" stroke-width="1" stroke-opacity="0.7" marker-end="url(#arr-green2)"/>
+        <line x1="295" y1="135" x2="360" y2="135" stroke="#fbbf24" stroke-width="1" stroke-opacity="0.7" marker-end="url(#arr-amber3)"/>
+        <line x1="295" y1="150" x2="360" y2="210" stroke="#fb7185" stroke-width="1" stroke-opacity="0.7" marker-end="url(#arr-red)"/>
+
+        <!-- Correct 路径 -->
+        <rect x="360" y="36" width="130" height="46" rx="8" fill="#fdf6e8" stroke="#1a7a4a" stroke-width="1" stroke-opacity="0.6"/>
+        <text style="font-size:11px;font-weight:500;fill:#4ade80;font-family:'Noto Sans SC',sans-serif" x="425" y="54" text-anchor="middle">✓ Correct</text>
+        <text style="font-size:10px;fill:#5c7a56;font-family:'Noto Sans SC',sans-serif" x="425" y="72" text-anchor="middle">提纯：过滤噪声句子</text>
+        <text style="font-size:9px;fill:#3a5a36;font-family:'JetBrains Mono',monospace" x="425" y="86" text-anchor="middle">保留核心知识 k_in</text>
+
+        <!-- Ambiguous 路径 -->
+        <rect x="360" y="110" width="130" height="50" rx="8" fill="#fdf6e8" stroke="#fbbf24" stroke-width="1" stroke-opacity="0.6"/>
+        <text style="font-size:11px;font-weight:500;fill:#fbbf24;font-family:'Noto Sans SC',sans-serif" x="425" y="130" text-anchor="middle">~ Ambiguous</text>
+        <text style="font-size:10px;fill:#6a5a30;font-family:'Noto Sans SC',sans-serif" x="425" y="148" text-anchor="middle">提纯 + 补充网络搜索</text>
+
+        <!-- Incorrect 路径 -->
+        <rect x="360" y="186" width="130" height="50" rx="8" fill="#fdf0f5" stroke="#fb7185" stroke-width="1" stroke-opacity="0.6"/>
+        <text style="font-size:11px;font-weight:500;fill:#fb7185;font-family:'Noto Sans SC',sans-serif" x="425" y="206" text-anchor="middle">✗ Incorrect</text>
+        <text style="font-size:10px;fill:#6a3a46;font-family:'Noto Sans SC',sans-serif" x="425" y="224" text-anchor="middle">丢弃，重写 Query</text>
+        <text style="font-size:9px;fill:#4a2a36;font-family:'JetBrains Mono',monospace" x="425" y="238" text-anchor="middle">转 Web Search → k_ex</text>
+
+        <!-- 箭头到LLM -->
+        <line x1="490" y1="59" x2="560" y2="120" stroke="#1a7a4a" stroke-width="1" stroke-opacity="0.5" marker-end="url(#arr-crag)"/>
+        <line x1="490" y1="135" x2="560" y2="135" stroke="#fbbf24" stroke-width="1" stroke-opacity="0.5" marker-end="url(#arr-crag)"/>
+        <line x1="490" y1="211" x2="560" y2="150" stroke="#fb7185" stroke-width="1" stroke-opacity="0.5" marker-end="url(#arr-crag)"/>
+
+        <!-- LLM生成 -->
+        <rect x="560" y="100" width="110" height="70" rx="10" fill="#fdf6e8" stroke="#fbbf24" stroke-width="1" stroke-opacity="0.5"/>
+        <text style="font-size:13px;font-weight:500;fill:#fbbf24;font-family:'Noto Sans SC',sans-serif" x="615" y="128" text-anchor="middle">LLM</text>
+        <text style="font-size:10px;fill:#6a5a30;font-family:'Noto Sans SC',sans-serif" x="615" y="148" text-anchor="middle">生成最终答案</text>
+
+        <!-- 标注 -->
+        <text style="font-size:10px;fill:#3a5a36;font-family:'Noto Sans SC',sans-serif" x="316" y="44" text-anchor="middle">高质量</text>
+        <text style="font-size:10px;fill:#6a5a30;font-family:'Noto Sans SC',sans-serif" x="318" y="130" text-anchor="middle">不确定</text>
+        <text style="font-size:10px;fill:#6a3a46;font-family:'Noto Sans SC',sans-serif" x="310" y="200" text-anchor="middle">低质量</text>
+      </svg>
+    </div>
+
+    <div class="tag-grid">
+      <div class="tag-card">
+        <div class="tag-name" style="color:var(--green)">路径一：Correct（文档质量高）</div>
+        <p>文档相关，但可能有噪声。把文档拆成句子级别，过滤掉与 Query 无关的句子，重新组合成精炼的内部知识 k_in，送给 LLM。</p>
+      </div>
+      <div class="tag-card">
+        <div class="tag-name">路径二：Ambiguous（文档质量模糊）</div>
+        <p>文档沾边但不够好。两条腿走路：对现有文档做提纯得到 k_in，同时触发 Web Search 补充外部知识 k_ex，两者合并送 LLM。</p>
+      </div>
+      <div class="tag-card">
+        <div class="tag-name" style="color:var(--coral)">路径三：Incorrect（文档完全不相关）</div>
+        <p>直接丢弃检索结果，把原始 Query 重写成更适合搜索引擎的格式，触发 Web Search 获取外部知识 k_ex，用外部知识回答。</p>
+      </div>
+    </div>
+
+    <div class="callout">
+      <strong>面试一句话：</strong>Corrective RAG 的本质是"给检索结果加一道质量门控"，根据质量高低走不同的知识补充策略，而不是无论如何都把召回结果直接喂给 LLM。
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════ -->
+
+  <section id="updates">
+    <p class="section-num">// 08 ★ 面试高频</p>
+    <h2>文档更新后，知识库如何同步？</h2>
+    <p>RAG 知识库是原始资料的派生数据。源文档变化后，需要同步文本块、向量、关键词索引、父文档和缓存，并明确“什么时候用户能查到新内容”。以下是一种可落地的设计，具体一致性机制取决于数据库和应用架构。</p>
+    <div class="diagram-wrap"><div class="diagram-label">Incremental Update Pipeline</div><p><strong>变更事件／定时扫描 → 版本与哈希检查 → 解析、分块 → 复用或生成向量 → 写入新版本 → 校验可检索 → 切换有效版本 → 清理旧数据</strong></p></div>
+    <h3>① 建立文档与 Chunk 的身份</h3>
+    <p>文档记录 <code>tenant_id</code>、<code>doc_id</code>、<code>source_version</code>、<code>content_hash</code>、<code>updated_at</code> 和同步状态；Chunk 记录 <code>chunk_id</code>、所属文档、版本、父块、内容哈希、权限，以及解析器、分块器、Embedding 模型版本。</p>
+    <p>使用“租户 + 文档 + 版本 + 块位置／块标识”形成唯一键，并维护每个版本的 Chunk 清单。内容哈希用于检测变化与复用向量，不能单独代替业务身份：不同文档可能包含相同文字，却有不同权限和引用来源。</p>
+    <h3>② 按变化类型选择更新范围</h3>
+<div class="table-wrap"><table><thead><tr><th>变化类型</th><th>处理方式</th><th>容易漏掉的地方</th></tr></thead><tbody><tr><td>新增文档</td><td>解析、分块、生成向量，写入正文和检索索引</td><td>保留来源、权限和文档—块映射</td></tr><tr><td>正文修改</td><td>重新解析受影响的文档或有可靠边界的章节，对新旧块做差异比对；仅对变化的 Embedding 输入重算向量</td><td>改一个段落可能改变后续分块边界、overlap 和父块，不能只按旧块序号覆盖</td></tr><tr><td>仅元数据变化</td><td>若没有改变 Embedding 输入，只更新元数据及相应过滤索引</td><td>标题若拼入 Embedding 输入，也要重算；权限变更需要及时影响检索与缓存</td></tr><tr><td>文档删除</td><td>先在查询链路屏蔽，再删除全部关联块、向量、关键词记录及缓存</td><td>有些数据库先逻辑删除，后台整理才回收物理空间</td></tr><tr><td>模型／分块策略升级</td><td>建立新版本索引并评测，再切换查询路由</td><td>新旧模型即使维度相同也可能不兼容；分块策略变化需要重建块映射</td></tr></tbody></table></div>
+    <h3>③ 如何避免新旧版本混用？</h3>
+    <p><strong>文档级更新：</strong>先将 v2 的完整块清单写入暂存版本，确认正文、向量和关键词检索都已就绪，再原子更新应用中的有效版本记录。查询在一次请求内固定版本视图，所有检索路径按同一规则校验；最后异步回收 v1。</p>
+    <p>如果向量库无法直接按“每篇文档的有效版本映射”过滤，可在检索服务中校验版本并补充召回，或者按批次构建版本集合。只给 Chunk 加 <code>version</code> 字段并不能自动保证一致性；逐条修改 <code>is_active</code> 也不等于原子切换。</p>
+    <p><strong>整库迁移：</strong>使用 A/B 两套集合或索引，完成新库构建和测试，再通过支持原子切换的别名或应用路由切换。构建期间的增量事件必须补齐到约定水位，保留旧库以便回滚；迁移完成后再清理。</p>
+    <div class="callout amber"><strong>面试追问：为什么不“先删旧的，再插新的”？</strong><br>中间会出现查不到资料的空窗，写入失败还可能造成缺失。“先写新的”同样需要版本隔离，否则会查到重复或互相矛盾的内容。Upsert 通常只解决实体级写入，不能自动提供跨 Chunk、跨索引的发布事务。</div>
+    <h3>④ 重试、乱序与缓存怎么处理？</h3>
+    <p><strong>幂等：</strong>任务以文档和源版本去重，用确定的主键重试写入。<strong>乱序：</strong>通过源版本或事件序号和条件更新，拒绝旧事件覆盖新版本；删除也记录版本，避免延迟到达的更新把文档复活。</p>
+    <p><strong>失败恢复：</strong>记录发现、处理中、就绪、已发布、失败等状态，失败重试并保留错误任务；定期核对源文档与索引清单。<strong>缓存：</strong>缓存键包含知识库／文档版本、模型版本及必要的权限上下文，或者按依赖主动失效。生成答案缓存也可能保存旧政策。</p>
+    <p><strong>观测：</strong>分别监控源变更到检索可见的时间、同步失败率、重试积压、残留旧块，以及删除后是否仍能召回。写入接口返回成功不必然代表所有查询节点已经可见，需要按数据库的一致性配置验证。</p>
+    <h3>⑤ 一个可以复述的例子</h3>
+    <p>退款政策由“7 天”改成“14 天”：发现 v2 → 重新解析并比对块 → 重算受影响块的向量 → 写入 v2 正文、向量和 BM25 → 测试能检索到“14 天”且来源正确 → 切换有效版本 → 失效旧答案缓存 → 清理 v1。发布失败时继续服务 v1，并告警同步延迟。</p>
+    <div class="callout"><strong>面试一分钟回答：</strong>我们通过事件通知或定时扫描发现变更，按文档 ID、版本和哈希做增量处理。正文变化重新分块并计算变化块的向量，元数据变化按是否影响 Embedding 输入决定是否重算，删除时清理全部派生数据。新版本写好且可检索后再发布，查询侧校验有效版本。任务支持幂等、乱序保护和重试；模型升级通过双索引构建、增量追平、验证和切换完成。</div>
+    <p>接口参考：<a href="https://milvus.io/docs/upsert-entities.md">Milvus：Upsert 语义</a>。上述版本发布、任务编排和多索引同步属于应用层设计。</p>
+  </section>
+
+  <section id="indexes">
+    <p class="section-num">// 09 ★ 面试高频</p>
+    <h2>HNSW、IVF 与 PQ：分层理解</h2>
+    <p>常见名称是 <strong>IVF</strong>。先区分三个层次：Milvus、Qdrant 等是数据库产品；HNSW、IVF 是缩小搜索范围的索引方法；PQ 是向量压缩技术。一个数据库可以支持多种索引，索引也可以组合压缩。FAISS 是向量检索库，不能直接等同于带权限、持久化与服务治理的完整数据库。</p>
+    <h3>① HNSW：在多层近邻图上找邻居</h3>
+    <p><strong>HNSW（Hierarchical Navigable Small World）</strong>把向量视为节点，近邻之间连接成图。上层只含部分节点，负责快速定位；最底层包含全部节点，用于细查。</p>
+    <div class="diagram-wrap"><div class="diagram-label">HNSW Search</div><p><strong>顶层入口 → 沿更接近 Query 的邻居移动 → 逐层下降 → 底层维护候选集合、扩展邻居 → 返回 Top-K</strong></p><p>像先沿城市主干道找到街区，再进入小路。它没有逐一比较全部向量，因此可能漏掉真正最近的节点。</p></div>
+<div class="table-wrap"><table><thead><tr><th>参数</th><th>控制什么</th><th>调大后的常见代价</th></tr></thead><tbody><tr><td>M</td><td>图的连接规模；底层连接上限等细节由实现决定</td><td>图通常更易导航，但内存和构建成本增加</td></tr><tr><td>efConstruction</td><td>插入节点时探索的候选范围，影响建图质量</td><td>构建更慢；修改后要通过重建才能完整影响既有图</td></tr><tr><td>efSearch（部分系统称 ef）</td><td>查询时的候选搜索宽度，通常至少覆盖 K</td><td>通常改善召回，但延迟和计算量上升；不等于返回条数 K</td></tr></tbody></table></div>
+    <p>HNSW 通常无需聚类训练、可以增量插入，但图结构占用额外内存。删除、更新、压缩整理的支持取决于实现：不能从“支持 HNSW”推导出“任意更新删除都很便宜”。原理与参数参考 <a href="https://milvus.io/docs/hnsw.md">Milvus HNSW 文档</a>。</p>
+    <h3>② IVF：先选桶，再在桶内搜索</h3>
+    <p><strong>IVF（Inverted File）</strong>通常先用代表性数据训练聚类中心，把向量分配到最近中心对应的倒排列表。查询时先选离 Query 最近的若干中心，再搜索这些桶。</p>
+    <p><code>nlist</code> 是桶的总数，属于建索引参数；<code>nprobe</code> 是每次查询搜索的桶数。提高 nprobe 通常提高召回，也增加扫描成本。增大 nlist 不保证更好：中心选择成本、训练数据量和桶大小分布都要考虑。</p>
+    <div class="callout purple"><strong>示例：</strong>100 万向量分成 1,000 个桶，每次探测 10 个桶。若桶大小均衡，桶内约扫描 1 万条；这不包含选择聚类中心的成本。最近邻若落在未选中的桶，就会漏召回。</div>
+    <p><strong>IVF_FLAT 不压缩向量：</strong>在选中的桶内按原始向量计算距离，但因为只查部分桶，整体仍是近似搜索。训练好的 IVF 可以继续插入数据；若后续数据分布明显变化，需要评测是否重新训练和重建。参考 <a href="https://milvus.io/docs/ivf-flat.md">Milvus IVF_FLAT 文档</a>。</p>
+    <h3>③ PQ：用码本近似表示向量</h3>
+    <p><strong>PQ（Product Quantization，乘积量化）</strong>把一个向量拆成多个子向量，每个子空间训练一个码本，再用码字编号保存近似结果。搜索时可通过距离查表估算相似度，节省存储，代价是量化误差。</p>
+    <p><strong>算一笔账：</strong>768 维 float32 原始向量占 3,072 字节。若拆成 96 个子向量，每段用 8 bit 编码，每条向量的 PQ 编码为 96 字节，编码体积约为原来的 1/32。这不包含 ID、码本、元数据、图连接、副本或为精排保留的原始向量，不能当作整库压缩比。</p>
+    <p>PQ 参数常见为子空间数 <code>m</code> 和每段编码位数 <code>nbits</code>；部分库把子空间数写成 <code>M</code>，其含义不同于 HNSW 的 M。编码预算增加通常减小误差，也增加存储。参考 <a href="https://milvus.io/docs/ivf-pq.md">Milvus IVF_PQ 文档</a>。</p>
+    <h3>④ 组合、取舍与漏召回</h3>
+<div class="table-wrap"><table><thead><tr><th>方法</th><th>搜索／存储方式</th><th>主要取舍</th></tr></thead><tbody><tr><td>FLAT</td><td>比较全部原始向量</td><td>可作精确基线；扫描成本随规模和维度增长</td></tr><tr><td>HNSW + 原始向量</td><td>通过图搜索候选</td><td>通常有较好的召回—延迟表现，额外付出图内存和构建成本</td></tr><tr><td>IVF_FLAT</td><td>选桶 + 原始向量计算</td><td>没有 PQ 误差，但可能选漏桶</td></tr><tr><td>IVF_PQ</td><td>选桶 + PQ 距离估算</td><td>减少向量存储，同时存在选桶遗漏与量化误差</td></tr><tr><td>HNSW + PQ</td><td>图搜索 + 向量压缩</td><td>可组合；实际支持情况、搜索和精排路径由产品实现决定</td></tr></tbody></table></div>
+    <p><strong>怎么调：</strong>固定数据、距离度量和目标 K，以精确检索为基线。先扫描 HNSW 的 efSearch 或 IVF 的 nprobe，绘制召回率—P95 延迟曲线；达到瓶颈后再评估 M、efConstruction、nlist 或 PQ 编码预算，并计入重建成本。用原始向量精排可以修正部分量化排序误差，但找不回没进入候选集的文档。</p>
+    <p><strong>区分两种召回：</strong>ANN Recall@K 是近似 Top-K 与精确 Top-K 的交集数量除以 K；RAG 的检索 Recall@K 衡量标注相关资料被找回的比例。前者好不代表 Embedding 一定理解了业务问题，需要两种评测一起看。</p>
+    <div class="callout"><strong>面试回答：</strong>HNSW 靠图导航，IVF 靠聚类分桶，PQ 靠量化压缩。内存较充足、关注查询延迟时可以先评测 HNSW；希望分桶检索且保留原始向量时评测 IVF_FLAT；内存预算紧时再比较 IVF_PQ 等压缩方案。没有固定的精度排名，要在相同目标召回率和真实负载下比较资源与延迟。</div>
+    <p>组合与实现差异参考：<a href="https://github.com/facebookresearch/faiss/wiki/Faiss-indexes">Faiss 索引说明</a>。DiskANN 等磁盘导向方案也可进入候选，但延迟取决于 SSD、缓存命中、数据分布和并发，不能仅按“磁盘／内存”给出绝对排名。</p>
+  </section>
+
+  <section id="vectordb">
+    <p class="section-num">// 10</p>
+    <h2>向量数据库选型：需求 → 候选 → 实测</h2>
+    <p>选型要解释“为什么适合这份业务负载”。产品没有脱离硬件、向量维度、索引配置和查询目标的固定容量上限；托管服务也仍需要容量、权限、数据和成本管理。</p>
+    <h3>① 先把需求写成可验证的约束</h3>
+<div class="table-wrap"><table><thead><tr><th>维度</th><th>需要明确的条件</th></tr></thead><tbody><tr><td>规模与增长</td><td>统计 Chunk／向量条数，而非文件数；向量维度、数据类型、日增长、版本保留与副本数量</td></tr><tr><td>查询质量与性能</td><td>业务 Recall@K、ANN 召回目标、峰值 QPS、P95／P99 延迟、并发读写</td></tr><tr><td>检索能力</td><td>稠密／稀疏混合检索、融合方式、元数据过滤、过滤后剩余候选数量、多向量需求</td></tr><tr><td>更新与一致性</td><td>写入到可查时间、删除生效时间、批量导入、索引重建、发布回滚</td></tr><tr><td>业务与运维</td><td>SQL 关联、权限隔离、备份恢复、可用性、私有部署／云服务、团队经验与总成本</td></tr></tbody></table></div>
+    <p><strong>容量估算：</strong>100 万条 768 维 float32 向量仅原始数值就约 3.07 GB（十进制）；实际还要加正文、元数据、索引、日志、副本、缓存和重建期间的空间。数据库“能存下”与“能在目标延迟内查询”是两回事。</p>
+    <h3>② 根据业务条件列候选</h3>
+<div class="table-wrap"><table><thead><tr><th>候选</th><th>何时值得评测</th><th>重点验证</th></tr></thead><tbody><tr><td>PostgreSQL + pgvector</td><td>已有 PG，资料需与业务表关联，希望复用事务与数据库运维</td><td>HNSW／IVFFlat 在过滤和并发下的表现；全文检索与向量召回的融合；检索负载对业务库的影响</td></tr><tr><td>Qdrant</td><td>考虑独立向量检索服务，需要围绕业务元数据管理检索</td><td>按当前版本核查过滤、混合检索、一致性和集群能力；测试频繁更新删除后的表现</td></tr><tr><td>Weaviate</td><td>希望使用其向量与 BM25 混合检索及集成能力</td><td>分词、融合策略、过滤效果、导入效率和部署成本</td></tr><tr><td>Milvus</td><td>准备评测多种索引方案，或需要扩展向量检索服务</td><td>选定部署形态下的读写性能、可见性、压缩与重建成本；不局限于离线业务</td></tr><tr><td>Chroma</td><td>快速构建本地或应用原型，或者评估其服务形态</td><td>按具体版本和部署方式核实持久化、检索功能、并发、备份及扩容；不要固定贴“百万级上限”标签</td></tr><tr><td>Pinecone</td><td>希望采用托管服务，减少基础设施维护</td><td>网络时延、地域、配额、计费、导入与导出能力，以及访问控制和迁移成本</td></tr></tbody></table></div>
+    <p>能力参考：<a href="https://github.com/pgvector/pgvector">pgvector（含混合检索说明）</a> · <a href="https://qdrant.tech/documentation/">Qdrant</a> · <a href="https://docs.weaviate.io/weaviate/search/hybrid">Weaviate Hybrid Search</a> · <a href="https://milvus.io/docs/hnsw.md">Milvus 索引</a> · <a href="https://docs.trychroma.com/docs/overview/introduction">Chroma</a> · <a href="https://docs.pinecone.io/guides/get-started/overview">Pinecone</a>。表中是候选筛选思路，支持范围以实际采用的版本与部署形态为准。</p>
+    <h3>③ 一次有说服力的 PoC 怎么做？</h3>
+    <p><strong>准备数据：</strong>选代表性语料和问题集，包含关键词、语义改写、长尾术语、强过滤、多租户以及最近更新／删除的资料。固定 Embedding、Chunk、距离度量、Top-K 和数据版本。</p>
+    <p><strong>公平比较：</strong>在明确的硬件／费用预算下，把各候选调到同一 ANN 召回目标，再比较延迟、QPS、内存／磁盘、构建耗时和成本；另外用标注问题验证业务检索与答案质量。必须说明是否包含网络、Embedding、重排和生成耗时。</p>
+    <p><strong>测试真实压力：</strong>分别测冷／热缓存、不同并发、过滤选择性以及持续写入删除。记录 P95／P99，验证更新可见性、删除不可召回、备份恢复和重建期间的服务情况。</p>
+    <div class="callout amber"><strong>过滤追问：</strong>如果先 ANN Top-K 再按权限／时间过滤，结果可能不足 K。要检查产品实际采用的过滤执行方式、标量索引、候选扩展或迭代扫描能力，在真实过滤条件下压测；无权限结果不能进入上下文或共享缓存。</div>
+    <h3>④ 面试里如何把选型说具体？</h3>
+    <p><strong>回答模板：</strong>“我们的规模是［向量条数／维度］，更新频率是［数值］，目标是［召回、P95、QPS、成本］。基于［已有技术栈／过滤／部署要求］选择 A、B 做 PoC，在同一质量目标下比较［指标］，最终选择 A；当［容量或性能条件］达到阈值时重新评估。”没有做过测试时，应明确说这是选型方案，不能编造项目结果。</p>
+    <p><strong>假设场景：</strong>已有 PG，百万条 768 维向量，业务需要 SQL 关联，可先评测 pgvector 与一个独立向量服务。如果 PG 达到质量和延迟目标且不影响交易负载，复用现有栈有意义；如果持续读写造成业务库压力，或扩容与隔离要求无法满足，再考虑独立服务。决定来自测量，而不是“百万级必须选谁”。</p>
+  </section>
+
+
+  <!-- ════════════════════════════════════════ -->
+  <section id="interview">
+    <p class="section-num">// 11</p>
+    <h2>面试高频问题</h2>
+
+    <div class="qa-list">
+<details><summary>文档更新了，RAG 知识库如何更新？</summary><div class="qa-body">事件或扫描发现变更 → 文档 ID、版本和哈希识别差异 → 重新解析分块 → 复用未变输入的向量、重算变化块 → 同步正文、向量和 BM25 → 验证可检索后发布新版本 → 清理旧块与缓存。仅做 Upsert 不会自动删掉旧版本多余的 Chunk。任务需支持幂等、乱序保护和失败重试。详见<a href="#updates">第八节</a>。</div></details><details><summary>只改了一句话，需要重建整个知识库吗？</summary><div class="qa-body">通常不需要。重处理受影响的文档或可靠划定的章节，比较新旧块；边界、overlap、父块及 Embedding 输入都未变化的块可以复用向量。只改一个句子也可能影响多个块，不能简单按旧块序号覆盖。若改的是全局分块策略，则需要重建受影响语料的块与索引。</div></details><details><summary>更换 Embedding 模型，如何不停机迁移？</summary><div class="qa-body">新模型与旧模型即使维度相同也不保证同一向量空间。用新模型构建独立索引，处理构建期间的增量，评测后将查询模型和索引作为一组切换。保留旧版本供回滚，持续监控质量与延迟。双读比较时各用各自模型编码，不能直接混合比较两个模型的原始相似度分数。</div></details><details><summary>向量数据库为什么选这个，而不是另一个？</summary><div class="qa-body">先说明数据规模、维度、更新频率、过滤／混合检索需求、延迟和预算约束，再解释候选。用相同质量目标下的 P95／P99、QPS、内存、写入可见性及总成本支持结论，同时说明已有技术栈和扩容要求。不要把产品容量、精度或运维难度写成固定排名。参见<a href="#vectordb">第十节</a>。</div></details>
+      <details>
+        <summary>文本分块策略怎么选？生产环境推荐哪种？</summary>
+        <div class="qa-body">
+          四种方法从简单到复杂：固定字符切割（不推荐生产）→ 递归字符分割（默认选择，LangChain RecursiveCharacterTextSplitter）→ 语义分块（主题边界清晰时）→ Agentic 分块（高价值文档，成本允许时）。<br><br>
+          生产环境最推荐的是<strong>父子文档索引</strong>：子块（128 token）用于向量检索保证精准，命中后自动回溯返回父块（512 token）给 LLM 保证上下文完整性。这个策略解决了"精度与完整性的矛盾"，面试说出来很加分。<br><br>
+          参数调优：没有银弹，用 Recall@K 和 MRR 跑评估集来验证，不要凭感觉定 chunk_size。
+        </div>
+      </details>
+
+      <details>
+        <summary>查询路由是什么？逻辑路由和语义路由怎么选？</summary>
+        <div class="qa-body">
+          查询路由解决的是"同一个系统里有多个数据源，Query 该去哪查"的问题。<br><br>
+          <strong>逻辑路由</strong>：让 LLM 分析 Query 意图，输出结构化指令（JSON）指定查询目标。灵活，适合数据源差异大、需要推理判断的场景。缺点是多一次 LLM 调用，增加延迟和成本。<br><br>
+          <strong>语义路由</strong>：预先准备好 N 套 Prompt 模板并向量化，Query 进来后算与模板的余弦相似度，选最近的路径。速度快，无 LLM 调用开销。适合问题类型固定、延迟敏感的场景（如客服分类）。<br><br>
+          选型原则：场景复杂、数据源类型差异大 → 逻辑路由；场景固定、追求低延迟 → 语义路由。
+        </div>
+      </details>
+
+      <details>
+        <summary>Corrective RAG 和普通 RAG 的区别？什么时候用？</summary>
+        <div class="qa-body">
+          普通 RAG 不管检索质量好不好，都把 Top-K 结果直接拼进 Prompt 送给 LLM，导致低质量文档污染生成结果。<br><br>
+          <strong>Corrective RAG</strong> 在检索后加一道质量评估，根据结果走三条路径：文档质量高 → 提纯后使用；文档不确定 → 提纯 + Web Search 补充；文档完全错误 → 丢弃，重写 Query 后 Web Search。<br><br>
+          适用场景：知识库覆盖不全（用户可能问到库里没有的内容）、对答案准确性要求高、允许引入网络搜索的场景。代价是增加了评估器的调用和潜在的网络搜索延迟。
+        </div>
+      </details>
+
+
+      <details>
+        <summary>Chunk size 怎么选？有什么方法论？</summary>
+        <div class="qa-body">
+          没有银弹。通常先从 512 token 开始，用 Recall@K 和 MRR 跑评估集来调参。太小：语义不完整，召回片段无法独立成意；太大：引入噪声，Token 成本上升。<br><br>
+          实际工程里常用 <strong>Small-to-Big 策略</strong>：检索时用小 Chunk（128 token）保证精准，但喂给 LLM 时扩展到父 Chunk（512 token）保证上下文完整性。这个策略在面试中非常加分。
+        </div>
+      </details>
+
+      <details>
+        <summary>HyDE 和 Multi-Query 分别适合什么场景？能叠加吗？</summary>
+        <div class="qa-body">
+          <strong>HyDE</strong> 适合用户 Query 非常简短或模糊的场景（比如单词搜索、专业术语查询），因为单词向量离文档向量语义空间差距大，假文档能桥接这个 gap。<br><br>
+          <strong>Multi-Query</strong> 适合用户有明确意图但表述不规范，比如口语化问法。通过多角度改写扩大召回覆盖。<br><br>
+          两者可以叠加：先用 Multi-Query 生成多个 Query，再对每个 Query 用 HyDE 生成假文档，检索结果做 RRF 合并。代价是 LLM 调用次数增加。
+        </div>
+      </details>
+
+      <details>
+        <summary>Reranking 用什么模型？Bi-Encoder 和 Cross-Encoder 有什么区别？</summary>
+        <div class="qa-body">
+          <strong>Bi-Encoder</strong>（向量检索阶段）：Query 和 Document 分别编码成向量，用余弦相似度比较。文档向量可预计算，适合大规模召回；相关性建模缺少 Query 与 Doc 的逐 token 交互。检索耗时取决于索引、规模与参数，不能说是 O(1)。<br><br>
+          <strong>Cross-Encoder</strong>（Reranking 阶段）：把 Query + Doc 拼接成一个输入，模型同时看到两者计算相关性。精度高，但无法预计算，只能对 Top-K 做精排。<br><br>
+          开源首选 <strong>BGE-Reranker</strong>（BAAI 出品，中文效果好），商用首选 <strong>Cohere Rerank API</strong>。一般对 Top-50 做 Reranking，最终取 Top-5 送 LLM。
+        </div>
+      </details>
+
+      <details>
+        <summary>如何评估 RAG 系统质量？</summary>
+        <div class="qa-body">
+          两条评估链路：<br><br>
+          <strong>检索质量：</strong>Recall@K（前 K 个里有多少命中真实答案）、MRR（第一个正确答案的排名倒数）、NDCG（考虑排名权重的综合指标）。<br><br>
+          <strong>生成质量：</strong>Faithfulness（答案是否基于检索到的 Context，不幻觉）、Answer Relevancy（答案是否回答了问题）、Context Precision / Recall（Context 和答案的双向匹配）。<br><br>
+          工具层面可以用 <strong>RAGAS 框架</strong>自动评测，它能在没有人工标注的情况下用 LLM 自动打分。
+        </div>
+      </details>
+
+      <details>
+        <summary>向量数据库为什么用 ANN 而不是精确 KNN？</summary>
+        <div class="qa-body">
+          暴力精确检索需要与全部 N 条 d 维向量计算距离，距离计算成本约为 O(Nd)。是否满足延迟要求取决于规模、硬件与并发；小数据量、强过滤或 GPU 批处理时精确检索也可能合适。<br><br>
+          <strong>HNSW</strong> 和 <strong>IVF-PQ</strong> 都通过“只检查一部分候选”换取更低延迟，但它们不是无条件的 O(log N) 或 O(1)。实际延迟与向量规模、维度、数据分布、硬件、并发和索引参数有关，召回率也必须在自己的评测集上用 Recall@K、MRR 等指标验证。
+        </div>
+      </details>
+
+      <details><summary>HNSW、IVF、PQ 各解决什么问题？参数怎么调？</summary><div class="qa-body">HNSW 用多层图导航，IVF 先分桶再搜索，PQ 用码本压缩向量。IVF_FLAT 保留原始向量；IVF_PQ 增加量化压缩。<br><br>HNSW 的 M、efConstruction 影响建图，efSearch 影响查询；IVF 的 nlist 影响分桶，nprobe 控制查询桶数；PQ 的子空间数和编码位数决定存储与误差的权衡。先调查询参数比较召回—延迟曲线，再考虑重建参数。<br><br>数据库产品与索引算法分开选：产品决定服务能力，索引影响搜索路径和资源消耗。参见<a href="#indexes">第九节</a>。</div></details>
+
+      <details>
+        <summary>Hybrid Search 的 RRF 融合是怎么做的？</summary>
+        <div class="qa-body">
+          RRF（Reciprocal Rank Fusion）公式：每个文档的最终得分 = Σ(1 / (k + rank_i))，其中 k 通常取 60，rank_i 是该文档在第 i 路检索结果中的排名。<br><br>
+          举例：一篇文档在向量检索里排第 2，在 BM25 里排第 5，则 RRF 得分 = 1/(60+2) + 1/(60+5) ≈ 0.0161 + 0.0154 = 0.0315。<br><br>
+          RRF 的优点是不需要对不同检索系统的分数做归一化，因为它只用排名，对异常值鲁棒。
+        </div>
+      </details>
+
+      <details>
+        <summary>Self-RAG 和普通 RAG 的核心区别是什么？</summary>
+        <div class="qa-body">
+          普通 RAG 是固定流程：检索 → 拼 Prompt → 生成，不管检索质量如何都会生成。<br><br>
+          <strong>Self-RAG</strong> 让 LLM 动态决策：先判断这个问题是否需要检索；检索后判断每个 Chunk 是否真的相关；生成后判断答案是否基于 Context（是否幻觉）；如果不满足则触发重新检索或拒答。<br><br>
+          通过训练特殊的 reflection token（如 [Retrieve]、[IsRel]、[IsSup]、[IsUse]）来实现，需要专门训练或微调模型。
+        </div>
+      </details>
+    </div>
+  </section>
+
+  </div><!-- end main-content -->
+</div><!-- end page-layout -->
+
+<script>
+  const sections = document.querySelectorAll('section[id]');
+  const links = document.querySelectorAll('nav.toc a');
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        links.forEach(l => l.classList.remove('active'));
+        const active = document.querySelector('nav.toc a[href="#' + entry.target.id + '"]');
+        if (active) active.classList.add('active');
+      }
+    });
+  }, { rootMargin: '-20% 0px -70% 0px' });
+  sections.forEach(s => observer.observe(s));
+</script>
+
+
+  RAG Complete Guide &nbsp;·&nbsp; Generated by Claude &nbsp;·&nbsp; 面试技术讲解
+</footer>
+
+</body>
+</html>

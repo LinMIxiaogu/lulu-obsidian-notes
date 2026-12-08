@@ -12,73 +12,6 @@ RAG（Retrieval-Augmented Generation，检索增强生成）是当前大模型�
 
 ## 高频面试题
 
-### Q1: 什么是 RAG？它的核心架构是怎样的？
-**考察点：** 基础概念与整体架构理解
-**考察深度：** 基础
-
-**答案要点：**
-- RAG = Retrieval-Augmented Generation，结合"外部知识检索"与"大语言模型生成"的混合架构
-- 核心流程：**用户Query → 检索器(Retriever)从知识库召回相关文档 → 将检索结果与Query拼接为Prompt → 生成器(Generator/LLM)基于上下文生成回答**
-- 五大组件：**数据处理（文档解析/分块）→ 索引构建（Embedding/向量化）→ 检索（Retrieval）→ 重排序（Reranking）→ 生成（Generation）**
-- 解决的核心问题：LLM 知识过时、幻觉（hallucination）、缺乏领域专业知识
-- 优势：无需重新训练模型即可更新知识、可溯源、成本低于微调
-
-**深入追问：**
-- RAG 与 Fine-tuning(SFT) 的区别和适用场景分别是什么？
-- RAG 系统的延迟瓶颈在哪里？如何优化？
-
-> 相关来源：
-> - [字节三面被问的RAG知识，面完直被夸](https://www.xiaohongshu.com/explore/66d5b4ce000000001d019290) - AI speaker | 641赞
-> - [RAG 面试复习速通](https://www.xiaohongshu.com/explore/69a7a7e70000000022023f71) - 今天LOSS降了吗 | 498赞
-> - [听劝，别在简历里继续写熟悉RAG了，穿帮！](https://www.xiaohongshu.com/explore/685becf3000000001703532d) - camellia | 441赞
-
----
-
-### Q2: RAG 和 Fine-tuning 怎么选？各自的适用场景？
-**考察点：** 技术选型判断力
-**考察深度：** 基础
-
-**答案要点：**
-- **RAG 适用场景**：知识更新频繁、需要可溯源性、数据量有限不足以微调、需要多领域知识覆盖
-- **Fine-tuning 适用场景**：特定任务格式/风格适配、需要模型内化领域能力、对延迟要求极高（不想多一次检索）
-- **实际生产中常结合使用**：先 SFT 让模型适配任务格式，再用 RAG 补充实时知识
-- RAG 成本更低、迭代更快，SFT 对底座模型能力提升更根本
-- RAG 的知识更新只需更新知识库，SFT 需要重新训练
-
-**深入追问：**
-- 什么情况下 RAG + SFT 一起用效果最好？
-- 如果预算有限，你会优先做哪个？
-
-> 相关来源：
-> - [听劝，别在简历里继续写熟悉RAG了，穿帮！](https://www.xiaohongshu.com/explore/685becf3000000001703532d) - camellia | 441赞
-> - [RAG 面试复习速通](https://www.xiaohongshu.com/explore/69a7a7e70000000022023f71) - 今天LOSS降了吗 | 498赞
-
----
-
-### Q3: 文档分块（Chunking）有哪些策略？如何选择合适的分块方案？
-**考察点：** 数据预处理工程能力
-**考察深度：** 进阶
-
-**答案要点：**
-- **固定大小分块（Fixed-size Chunking）**：按字符数/token数切分，加入overlap（如512 tokens，overlap 50 tokens），简单高效，适合格式统一的文本
-- **递归字符分割（Recursive Character Splitting）**：按层级分隔符（\n\n → \n → 句号 → 空格）递归切分，LangChain 默认方案
-- **语义分块（Semantic Chunking）**：基于 Embedding 相似度判断句子间的语义断点，在语义变化大的位置切分，保证块内语义一致性
-- **文档结构感知分块**：利用标题、章节、段落等文档结构信息切分，适合 Markdown/HTML/PDF
-- **Agentic Chunking**：用 LLM 判断每个句子是否属于当前块，更智能但成本高
-- **关键参数**：chunk_size（块大小）、chunk_overlap（重叠区）、分块粒度直接影响召回质量
-- **选择原则**：技术文档用结构感知 > 通用文本用语义分块 > 简单场景用固定大小
-
-**深入追问：**
-- chunk_size 设置太大或太小分别会有什么问题？
-- 如何处理表格、图片等非文本内容的分块？
-- 分块后如何保留上下文信息（如 Parent Document Retriever）？
-
-> 相关来源：
-> - [RAG系统里面最难搞定的是哪部分？](https://www.xiaohongshu.com/explore/690dc15f0000000005033345) - 大模型-瓦力 | 360赞
-> - [大厂RAG项目必考面试题（实战干货）](https://www.xiaohongshu.com/explore/69626cee000000002200b688) - 小白 | 582赞
-
----
-
 ### Q4: Embedding 模型怎么选？有哪些主流选择？
 **考察点：** 向量化技术选型
 **考察深度：** 进阶
@@ -102,83 +35,6 @@ RAG（Retrieval-Augmented Generation，检索增强生成）是当前大模型�
 > 相关来源：
 > - [大厂RAG项目必考面试题（实战干货）](https://www.xiaohongshu.com/explore/69626cee000000002200b688) - 小白 | 582赞
 > - [RAG 面试复习速通](https://www.xiaohongshu.com/explore/69a7a7e70000000022023f71) - 今天LOSS降了吗 | 498赞
-
----
-
-### Q5: 密集检索、稀疏检索和混合检索分别是什么？为什么要用混合检索？
-**考察点：** 检索策略核心原理
-**考察深度：** 进阶
-
-**答案要点：**
-- **密集检索（Dense Retrieval）**：基于向量相似度（余弦相似度/内积），通过 Embedding 模型将 Query 和文档编码为稠密向量后计算相似性。**优势**：语义理解强，能匹配同义表达。**劣势**：对专有名词、精确关键词匹配弱
-- **稀疏检索（Sparse Retrieval）**：基于关键词匹配，如 BM25/TF-IDF，文档表示为高维稀疏向量。**优势**：精确关键词匹配强、可解释性好、无需训练。**劣势**：无法理解语义相似性
-- **混合检索（Hybrid Search）**：同时使用密集检索和稀疏检索，通过加权融合（如 RRF - Reciprocal Rank Fusion）合并结果。**典型权重**：向量 0.7 + 关键词 0.3（需根据场景调参）
-- **为什么要混合**：单一检索方式各有盲区，混合检索能最大化召回率（Recall），实验证明混合查询在输入相同时提供最大的召回率
-- **工程实现**：Elasticsearch（BM25）+ 向量数据库（Milvus/Weaviate），或使用原生支持混合检索的数据库
-
-**深入追问：**
-- RRF（Reciprocal Rank Fusion）的原理是什么？
-- 如何确定密集和稀疏检索的权重比例？
-- 除了 RRF，还有什么结果融合方法？
-
-> 相关来源：
-> - [面试官：RAG为啥得混合检索？](https://www.xiaohongshu.com/explore/68eb03810000000005038718) - AI芝士派学长 | 405赞
-> - [假如面试被问：你是怎么做RAG的召回的？](https://www.xiaohongshu.com/explore/686bb6410000000010013701) - 向内林木聊AI | 892赞
-
----
-
-### Q6: 面试官问"RAG 召回率低怎么办"，你怎么回答？
-**考察点：** 全链路问题诊断与优化能力
-**考察深度：** 深入
-
-**答案要点：**
-- **不要直接甩方案，先诊断问题出在哪个环节**：
-  1. **数据层面**：文档解析是否完整（PDF/表格是否丢信息）、分块策略是否合理（块太大语义混杂、块太小丢上下文）、数据清洗是否充分
-  2. **Embedding 层面**：模型是否匹配业务领域、是否需要微调、向量维度是否合适
-  3. **索引层面**：索引类型选择（HNSW/IVF/Flat）、参数调优（nprobe、ef_search）
-  4. **检索层面**：是否使用了混合检索、top-k 是否合适、是否有 Query 改写
-  5. **重排序层面**：是否加了 Reranker、Reranker 模型效果如何
-- **具体优化手段（按优先级）**：
-  - 引入混合检索（密集+稀疏）
-  - 添加 Query 改写（HyDE、多查询扩展）
-  - 优化分块策略（语义分块、调整 chunk_size）
-  - 添加 Reranker 模型
-  - 微调 Embedding 模型
-  - 使用 Parent Document Retriever（小块检索、大块返回）
-
-**深入追问：**
-- 如何量化定位是哪个环节导致的召回率低？
-- 你在实际项目中优化召回率做了哪些事情？效果如何？
-
-> 相关来源：
-> - [面试问RAG召回率低怎么办，不要直接甩方案](https://www.xiaohongshu.com/explore/698b1c49000000001a0297d8) - AI研学社 | 329赞
-> - [假如面试被问：你是怎么做RAG的召回的？](https://www.xiaohongshu.com/explore/686bb6410000000010013701) - 向内林木聊AI | 892赞
-> - [沉浸式体验面试现场：RAG拷打](https://www.xiaohongshu.com/explore/690c8452000000000302e0f1) - 跟着扶安学AI | 735赞
-
----
-
-### Q7: Query 改写有哪些方法？HyDE 是什么原理？
-**考察点：** 高级检索优化技术
-**考察深度：** 进阶
-
-**答案要点：**
-- **Query 改写的目的**：用户原始 Query 往往口语化、模糊、信息不完整，改写后能提升检索匹配度
-- **主要方法**：
-  - **HyDE（Hypothetical Document Embeddings）**：让 LLM 先根据 Query 生成一个"假设性答案"，用这个伪文档的 Embedding 去检索，弥补 Query 与 Document 之间的语义鸿沟。来自论文 "Precise Zero-Shot Dense Retrieval without Relevance Labels"
-  - **多查询扩展（Multi-Query）**：用 LLM 将原始 Query 改写为多个不同角度的子查询，分别检索后合并结果，提高召回多样性
-  - **Query2Doc**：类似 HyDE，但生成的是更完整的文档片段
-  - **Step-back Prompting**：先让 LLM 生成一个更抽象/更高层次的问题，用高层问题检索更广泛的上下文
-  - **Rewrite-Retrieve-Read**：LLM 先改写 Query，用改写后的 Query 检索，再基于检索结果生成回答
-  - **子问题分解（Sub-question Decomposition）**：将复杂问题分解为多个子问题分别检索
-- **HyDE 的局限**：生成的假设文档可能引入偏差，对事实性强的问题不太适用；增加一次 LLM 调用带来额外延迟
-
-**深入追问：**
-- HyDE 在什么场景下效果好/不好？
-- 多查询扩展的结果如何去重和融合？
-
-> 相关来源：
-> - [面试官问：RAG如何进行Query改写？](https://www.xiaohongshu.com/explore/69afdb21000000000c0080c0) - AI大模型学习 | 268赞
-> - [假如面试被问：你是怎么做RAG的召回的？](https://www.xiaohongshu.com/explore/686bb6410000000010013701) - 向内林木聊AI | 892赞
 
 ---
 
@@ -210,32 +66,6 @@ RAG（Retrieval-Augmented Generation，检索增强生成）是当前大模型�
 
 ---
 
-### Q9: 什么是"Lost in the Middle"问题？如何解决？
-**考察点：** LLM 长上下文处理能力理解
-**考察深度：** 进阶
-
-**答案要点：**
-- **问题定义**：LLM 在处理长上下文时，对位于中间位置的信息注意力显著下降，呈现 U 型性能曲线 — 开头和结尾的信息利用率高，中间的信息容易被"遗忘"
-- **来源**：Stanford & UC Berkeley 的研究论文 "Lost in the Middle: How Language Models Use Long Contexts"
-- **影响**：相关信息从首尾移到中间位置时，性能可下降 20-30 个百分点
-- **根本原因**：Transformer 的注意力机制和位置编码（如 RoPE）导致的长程衰减效应
-- **解决方案**：
-  1. **关键信息放置策略**：将最相关的 chunk 放在上下文的开头或结尾
-  2. **上下文压缩（Context Compression）**：使用 LLMLingua/LongLLMLingua 等工具压缩 prompt，减少无关 token
-  3. **Reranking 后精选**：只保留最相关的少量文档（如 top-3-5），减少总上下文量
-  4. **Map-Reduce 策略**：分批处理文档，每批生成摘要，再汇总
-  5. **多步检索（Iterative Retrieval）**：分步检索，每步只处理少量上下文
-
-**深入追问：**
-- LongLLMLingua 是怎么做 prompt 压缩的？
-- 长上下文模型（如 128k/1M context）能彻底解决这个问题吗？
-
-> 相关来源：
-> - [RAG系统里面最难搞定的是哪部分？](https://www.xiaohongshu.com/explore/690dc15f0000000005033345) - 大模型-瓦力 | 360赞
-> - [字节三面被问的RAG知识，面完直被夸](https://www.xiaohongshu.com/explore/66d5b4ce000000001d019290) - AI speaker | 641赞
-
----
-
 ### Q10: 什么场景下必须用 GraphRAG 而不是传统 RAG？
 **考察点：** 前沿技术判断力
 **考察深度：** 深入
@@ -264,156 +94,16 @@ RAG（Retrieval-Augmented Generation，检索增强生成）是当前大模型�
 
 ---
 
-### Q11: RAG 系统有哪些评估指标？如何科学评估一个 RAG 系统？
-**考察点：** 系统评估方法论
-**考察深度：** 进阶
-
-**答案要点：**
-- **评估框架**：RAGAS（最主流）、TruLens、DeepEval
-- **核心指标（RAGAS 六大指标）**：
-  1. **Faithfulness（忠实度）**：生成的回答是否忠于检索到的上下文，低分 → LLM 产生幻觉
-  2. **Answer Relevancy（答案相关性）**：回答与用户问题的匹配程度，低分 → 回答跑题或冗余
-  3. **Context Precision（上下文精度）**：检索到的文档中有多少是真正相关的，低分 → 检索噪声大
-  4. **Context Recall（上下文召回）**：相关文档是否都被检索到了，低分 → 遗漏关键信息
-  5. **Context Relevancy（上下文相关性）**：召回的上下文支持回答的程度
-  6. **Answer Correctness（答案正确性）**：与标准答案的匹配度
-- **分模块评估**：
-  - 检索模块：Recall@K、Precision@K、MRR、NDCG、Hit Rate
-  - 生成模块：Faithfulness、Answer Relevancy、BLEU/ROUGE（与参考答案对比）
-- **评估方法**：LLM-as-a-Judge（用 GPT-4 等强模型做评判）、人工评估、自动化指标结合
-- **端到端评估**：构建标准 QA 测试集（question + ground_truth + contexts），跑全链路打分
-
-**深入追问：**
-- 如何构建高质量的 RAG 评估数据集？
-- LLM-as-a-Judge 有什么局限性？
-- 线上环境如何持续监控 RAG 系统质量？
-
-> 相关来源：
-> - [大厂RAG项目必考面试题（实战干货）](https://www.xiaohongshu.com/explore/69626cee000000002200b688) - 小白 | 582赞
-> - [面的985学妹，重点拷问了RAG项目](https://www.xiaohongshu.com/explore/670cc323000000002100105f) - 丁师兄大模型 | 319赞
-
----
-
-### Q12: RAG 系统中常见的"幻觉"问题如何解决？
-**考察点：** 生成质量优化
-**考察深度：** 进阶
-
-**答案要点：**
-- **RAG 中幻觉的两种来源**：
-  1. **检索失败导致**：没有检索到相关文档，LLM 基于自身知识"编造"答案
-  2. **生成偏差导致**：检索到了正确文档，但 LLM 没有忠实使用，而是"自由发挥"
-- **解决方案**：
-  - **检索端**：提升召回率（混合检索、Query改写、Reranking），确保 LLM 能看到正确信息
-  - **Prompt 端**：明确要求"仅根据提供的上下文回答，如果信息不足请说不知道"
-  - **生成端**：降低 temperature、使用 Constrained Decoding
-  - **后处理**：Faithfulness 检测（检查回答中的每个 claim 是否能在上下文中找到支持）
-  - **引用溯源**：要求模型输出时标注引用来源（如 [1][2]），便于验证
-  - **Self-RAG / CRAG**：让模型自己判断是否需要检索、检索结果是否有用、回答是否忠实
-
-**深入追问：**
-- Self-RAG 和 Corrective RAG(CRAG) 分别是什么原理？
-- 如何自动化检测 RAG 系统的幻觉率？
-
-> 相关来源：
-> - [沉浸式体验面试现场：RAG拷打](https://www.xiaohongshu.com/explore/690c8452000000000302e0f1) - 跟着扶安学AI | 735赞
-> - [字节三面被问的RAG知识，面完直被夸](https://www.xiaohongshu.com/explore/66d5b4ce000000001d019290) - AI speaker | 641赞
-
----
-
-### Q13: 如何设计一个生产级的 RAG 系统？需要考虑哪些方面？
-**考察点：** 系统设计与工程能力
-**考察深度：** 深入
-
-**答案要点：**
-- **数据处理层**：
-  - 多格式文档解析（PDF、Word、HTML、Markdown），推荐使用 Unstructured.io / PyPDF / Docling
-  - 数据清洗（去重、去噪、标准化）
-  - 智能分块（根据文档类型选择分块策略）
-  - 元数据提取与标注（来源、时间、类别等）
-- **索引层**：
-  - 向量数据库选型（Milvus/Weaviate/Qdrant/Pinecone/Chroma）
-  - 索引策略（HNSW 适合高精度、IVF 适合大规模）
-  - 倒排索引（Elasticsearch）用于关键词检索
-- **检索层**：
-  - 混合检索（向量 + BM25）
-  - Query 改写与扩展
-  - Reranking
-- **生成层**：
-  - Prompt 工程（系统提示、上下文格式化、引用要求）
-  - 模型选型（大模型生成质量 vs 小模型成本/延迟）
-- **工程基础设施**：
-  - 缓存（语义缓存，相似 Query 复用结果）
-  - 监控与告警（延迟、错误率、质量指标）
-  - 安全（Prompt Injection 防护、输入校验、权限管控）
-  - 可扩展性（分片、多副本、异步处理）
-
-**深入追问：**
-- 你的 RAG 系统 QPS 是多少？是怎么优化延迟的？
-- 如何做多租户隔离？
-- 如何实现知识库的增量更新？
-
-> 相关来源：
-> - [大厂RAG项目必考面试题（实战干货）](https://www.xiaohongshu.com/explore/69626cee000000002200b688) - 小白 | 582赞
-> - [RAG系统里面最难搞定的是哪部分？](https://www.xiaohongshu.com/explore/690dc15f0000000005033345) - 大模型-瓦力 | 360赞
-> - [字节三面被问的RAG知识，面完直被夸](https://www.xiaohongshu.com/explore/66d5b4ce000000001d019290) - AI speaker | 641赞
-
----
-
 ### Q14: Parent Document Retriever 和 Small-to-Big 策略是什么？
 
-<img src="svg/03_q14_parent_doc_retriever.svg" alt="Parent Document Retriever 架构" width="100%"/>
+正文：[[Agent面试复习/05-RAG#★★★ 3. Chunk 怎么切，Small-to-Big 怎么实现？|Chunk 怎么切，Small-to-Big 怎么实现？]]。
 
-**考察点：** 高级检索架构设计
-**考察深度：** 深入
 
-**答案要点：**
-- **核心思想**：分块检索和上下文提供使用不同粒度 — 用小块做检索（精确匹配），返回大块做上下文（信息完整）
-- **Parent Document Retriever**：
-  - 将文档切成大块（Parent Chunk，如 2000 tokens）
-  - 大块再切成小块（Child Chunk，如 200 tokens）
-  - 检索时匹配小块（精确度高），返回时给 LLM 的是小块所属的大块（上下文完整）
-  - 解决了"块太小丢上下文"与"块太大匹配不精确"的矛盾
-- **Small-to-Big Retrieval**：
-  - 类似原理：先用小粒度检索定位，再扩展到大粒度上下文
-  - 可以结合句子级别检索 + 段落/章节级别上下文返回
-- **Sentence Window Retrieval**：
-  - 检索匹配到某个句子后，自动扩展返回其前后 N 个句子作为上下文窗口
-- **实现方式**：在索引中维护 child → parent 的映射关系，或存储句子在原文中的位置偏移量
-
-**深入追问：**
-- 这种策略对向量数据库有什么额外要求？
-- 如何确定 parent chunk 和 child chunk 的最优大小？
-
-> 相关来源：
-> - [假如面试被问：你是怎么做RAG的召回的？](https://www.xiaohongshu.com/explore/686bb6410000000010013701) - 向内林木聊AI | 892赞
-> - [RAG系统里面最难搞定的是哪部分？](https://www.xiaohongshu.com/explore/690dc15f0000000005033345) - 大模型-瓦力 | 360赞
-
----
-
-### Q15: RAG 系统如何处理多模态文档（表格、图片、PDF）？
-**考察点：** 非结构化数据处理能力
-**考察深度：** 深入
-
-**答案要点：**
-- **PDF 解析挑战**：排版复杂、多栏布局、扫描件 OCR、嵌入图表
-  - 工具选型：PyMuPDF、Unstructured.io、Docling（IBM）、LlamaParse
-  - 高级方案：多模态模型（GPT-4V/Qwen-VL）直接理解 PDF 页面截图
-- **表格处理**：
-  - 将表格转为 Markdown/HTML 格式后分块，保留结构信息
-  - 或为表格生成自然语言摘要，用摘要做检索
-  - Text2SQL 方案：将表格数据存入数据库，用 NL2SQL 查询
-- **图片处理**：
-  - 多模态 Embedding（如 CLIP）将图片向量化
-  - 用多模态 LLM 生成图片描述文本，再用文本 Embedding 检索
-- **混合索引策略**：为不同类型的内容建立不同的索引，检索时路由到对应索引
-
-**深入追问：**
-- 你项目中 PDF 解析遇到过什么坑？怎么解决的？
-- 多模态检索的评估指标有哪些特殊考虑？
-
-> 相关来源：
-> - [RAG系统里面最难搞定的是哪部分？](https://www.xiaohongshu.com/explore/690dc15f0000000005033345) - 大模型-瓦力 | 360赞
-> - [大厂RAG项目必考面试题（实战干货）](https://www.xiaohongshu.com/explore/69626cee000000002200b688) - 小白 | 582赞
+> [!example]- 原有代码／图示参考
+> 保留实现素材；代码未在本轮运行，API、示例参数和图中旧结论需按正文与实际版本核对。
+>
+> <img src="svg/03_q14_parent_doc_retriever.svg" alt="Parent Document Retriever 架构" width="100%"/>
+>
 
 ---
 
@@ -443,54 +133,6 @@ RAG（Retrieval-Augmented Generation，检索增强生成）是当前大模型�
 > 相关来源：
 > - [大厂RAG项目必考面试题（实战干货）](https://www.xiaohongshu.com/explore/69626cee000000002200b688) - 小白 | 582赞
 > - [RAG 面试复习速通](https://www.xiaohongshu.com/explore/69a7a7e70000000022023f71) - 今天LOSS降了吗 | 498赞
-
----
-
-### Q17: RAG 正在被 Agent 改写，这句话怎么理解？
-**考察点：** 技术趋势判断
-**考察深度：** 深入
-
-**答案要点：**
-- **传统 RAG 的局限**：固定流水线（Retrieve → Generate），无法根据检索结果动态调整策略
-- **Agentic RAG 的核心思想**：将 RAG 的各个环节（Query 分析、检索策略选择、结果判断、是否需要再次检索）交给 Agent 动态决策
-- **关键能力**：
-  - **自适应检索**：Agent 判断是否需要检索、需要检索什么、从哪里检索
-  - **迭代检索**：第一次检索不够好 → 自动改写 Query 再检索
-  - **工具调用**：Agent 可以调用多种检索工具（向量搜索、知识图谱、SQL 查询、Web 搜索）
-  - **结果评估**：Agent 自行评估检索结果质量，决定是否需要补充检索
-- **代表方案**：Self-RAG、CRAG（Corrective RAG）、Adaptive RAG
-- **本质**：从"固定流水线"到"智能决策循环"的转变
-
-**深入追问：**
-- Agentic RAG 和传统 RAG 在延迟和成本上有什么权衡？
-- 你怎么看 RAG 和 Agent 的融合趋势？
-
----
-
-### Q18: RAG 系统里面最难搞定的是哪部分？
-**考察点：** 实战经验与工程深度
-**考察深度：** 深入
-
-**答案要点：**
-- **数据处理（公认最难）**：
-  - 真实世界的文档格式千奇百怪（扫描 PDF、复杂表格、多语言混排）
-  - "Garbage In, Garbage Out" — 数据质量直接决定 RAG 上限
-  - 数据清洗、格式转换、分块策略调优占据 70% 以上的工程时间
-- **检索质量调优**：
-  - 召回率和精确率的平衡难以一次到位
-  - 不同类型的 Query 需要不同的检索策略，难以用一套方案覆盖
-- **评估与迭代**：
-  - 缺乏标准化的评估体系
-  - Bad case 分析和针对性优化是持续的工作
-  - 线上效果与离线评估的 gap
-- **多文档拼接的语义边界问题**：
-  - 多个检索到的 chunk 拼接后可能上下文断裂
-  - LLM 可能误将不同文档的信息混淆
-- **生产环境的稳定性**：延迟波动、数据更新时效、多租户隔离
-
-**深入追问：**
-- 你在项目中遇到最棘手的问题是什么？怎么解决的？
-- 如何系统性地做 Bad Case 分析？
 
 ---
 
@@ -632,9 +274,16 @@ RAG（Retrieval-Augmented Generation，检索增强生成）是当前大模型�
 
 ### Q21: 多路召回与融合排序 — RRF、线性加权等融合算法怎么选？
 
-<img src="svg/03_q21_multi_recall_fusion.svg" alt="多路召回与融合排序架构" width="100%"/>
+正文：[[Agent面试复习/05-RAG#★★★ 8. 混合检索如何融合，RRF 和加权分数有什么区别？|混合检索如何融合，RRF 和加权分数有什么区别？]]。
 
-**考频：高** | 来源：混合检索核心考点
+
+> [!example]- 原有代码／图示参考
+> 保留实现素材；代码未在本轮运行，API、示例参数和图中旧结论需按正文与实际版本核对。
+>
+> <img src="svg/03_q21_multi_recall_fusion.svg" alt="多路召回与融合排序架构" width="100%"/>
+>
+
+---
 
 ### 答题框架
 
@@ -903,10 +552,6 @@ RAGAS（Retrieval Augmented Generation Assessment）是最主流的 RAG 评估�
 > - [面的985学妹，重点拷问了RAG项目](https://www.xiaohongshu.com/explore/670cc323000000002100105f) - 丁师兄大模型 | 319赞
 
 ---
-
-### Q25: 生产环境 RAG 系统的常见问题与调优实战
-
-**考频：高** | 来源：工程落地能力考察
 
 ### 答题框架
 

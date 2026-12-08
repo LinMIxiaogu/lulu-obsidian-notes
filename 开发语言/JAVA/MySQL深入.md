@@ -66,6 +66,17 @@ FROM → JOIN → ON → WHERE → GROUP BY → HAVING → SELECT → DISTINCT �
 - Hash 索引（Memory 引擎，不支持范围查找）
 - 全文索引
 
+> MySQL 中常说的 **BTREE 索引**，在 InnoDB 里底层主要是 **B+ 树**。B 树和 B+ 树不是同一个结构，InnoDB 选择 B+ 树是因为它更适合范围查询和磁盘 IO。
+
+**B 树和 B+ 树区别：**
+
+| 对比点 | B 树 | B+ 树 |
+|------|------|------|
+| 数据存储位置 | 非叶子节点和叶子节点都可以存数据 | 数据只存在叶子节点，非叶子节点只存索引 |
+| 范围查询 | 需要中序遍历，效率相对低 | 叶子节点通过链表连接，范围查询效率高 |
+| 磁盘 IO | 单个节点存了数据，能存的索引 key 较少 | 非叶子节点只存 key，一页能存更多索引，树更矮，IO 更少 |
+| 查询稳定性 | 命中非叶子节点可能提前返回 | 都要查到叶子节点，查询路径更稳定 |
+
 **按物理存储：**
 - **聚簇索引（主键索引）**：叶子节点存储完整行数据，InnoDB 必须有主键
 - **非聚簇索引（辅助索引）**：叶子节点存储主键值，查询需要回表
@@ -203,7 +214,22 @@ FROM → JOIN → ON → WHERE → GROUP BY → HAVING → SELECT → DISTINCT �
 
 ---
 
-## Q15. MVCC 详解
+## Q15. 事务隔离级别
+
+事务隔离级别用于解决多个事务并发执行时产生的：**脏读、不可重复读、幻读**。
+
+| 隔离级别 | 脏读 | 不可重复读 | 幻读 | 说明 |
+|---------|------|-----------|------|------|
+| **读未提交（Read Uncommitted）** | 可能 | 可能 | 可能 | 可以读到其他事务未提交的数据，隔离性最弱 |
+| **读已提交（Read Committed）** | 解决 | 可能 | 可能 | 每次读取都只能读到已提交数据，Oracle 默认级别 |
+| **可重复读（Repeatable Read）** | 解决 | 解决 | 可能 | 同一事务中多次读取同一数据结果一致，MySQL InnoDB 默认级别 |
+| **串行化（Serializable）** | 解决 | 解决 | 解决 | 事务串行执行，隔离性最强，但并发性能最低 |
+
+**MySQL InnoDB 默认隔离级别：** 可重复读（Repeatable Read）。在该级别下，普通 `SELECT` 通过 MVCC 快照读避免幻读，当前读通过间隙锁 / 临键锁避免幻读。
+
+---
+
+## Q16. MVCC 详解
 
 **关键点：** 隐式字段 + undo log 版本链 + ReadView
 
@@ -223,7 +249,7 @@ FROM → JOIN → ON → WHERE → GROUP BY → HAVING → SELECT → DISTINCT �
 
 ---
 
-## Q16. 慢 SQL 优化
+## Q17. 慢 SQL 优化
 
 **避免不必要的列：** 避免 `SELECT *`，只查询需要的列
 
@@ -246,7 +272,7 @@ FROM → JOIN → ON → WHERE → GROUP BY → HAVING → SELECT → DISTINCT �
 
 ---
 
-## Q17. EXPLAIN 关键字段
+## Q18. EXPLAIN 关键字段
 
 | 字段 | 说明 |
 |------|------|
@@ -268,7 +294,7 @@ FROM → JOIN → ON → WHERE → GROUP BY → HAVING → SELECT → DISTINCT �
 
 ---
 
-## Q18. InnoDB 和 MyISAM 的区别（详细）
+## Q19. InnoDB 和 MyISAM 的区别（详细）
 
 | 特性 | InnoDB | MyISAM |
 |------|--------|--------|
@@ -284,7 +310,7 @@ FROM → JOIN → ON → WHERE → GROUP BY → HAVING → SELECT → DISTINCT �
 
 ---
 
-## Q19. MySQL 主从复制流程
+## Q20. MySQL 主从复制流程
 
 1. 主服务器（master）上的数据更改写入 **binlog（二进制日志）**
 2. 主服务器创建一个 **dump 线程**，将 binlog 推送给从服务器
